@@ -27,7 +27,7 @@ export const PACK_SIZES = Object.keys(settings.layouts)
   .map(Number)
   .sort((a, b) => a - b);
 
-/** "_{count}PACK" → "_4PACK" */
+/** settings.multipack.fileSuffix for a pack size: "_MULTIPACK" (or "_{count}PACK" → "_4PACK"). */
 export function multipackSuffix(count) {
   return settings.fileSuffix.replace("{count}", count);
 }

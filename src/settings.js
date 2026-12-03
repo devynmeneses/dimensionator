@@ -160,8 +160,9 @@ export const SETTINGS = {
   multipack: {
     sizePx: 2200,
     centerOn: "pot", // horizontal centering of each plant: "pot" or "plant"
-    // "{count}" is replaced by the pack size: Fern.png → Fern_4PACK.jpg
-    fileSuffix: "_{count}PACK",
+    // Replaces any other suffix: Fern.png, Fern_SILO.png or Fern_DIM.jpg → Fern_MULTIPACK.jpg
+    // ("{count}" would be replaced by the pack size, e.g. "_{count}PACK" → "_4PACK").
+    fileSuffix: "_MULTIPACK",
     defaultCount: 2, // pack size selected when the tab opens
     // Plants never come closer than this to the canvas edge (fraction of canvas size).
     edgeMargin: 0.015,
@@ -184,6 +185,39 @@ export const SETTINGS = {
       6: { rows: [3, 3], plantHeight: 0.277, plantMaxWidth: 0.283, columnSpacing: 0.313, rowSpacing: 0.375 },
       8: { rows: [3, 2, 3], plantHeight: 0.247, plantMaxWidth: 0.303, columnSpacing: 0.333, rowSpacing: 0.333 },
       10: { rows: [4, 2, 4], plantHeight: 0.186, plantMaxWidth: 0.22, columnSpacing: 0.25, rowSpacing: 0.333 },
+    },
+  },
+
+  // --------------------------------------------------------------------------
+  //  EDITOR – a clipped plant arranged in a clipped pot, saved as a
+  //  transparent square PNG (and optionally a DIM image)
+  // --------------------------------------------------------------------------
+  potting: {
+    fileSuffix: "_SILO", // Base name "Alstroemeria" → Alstroemeria_SILO.png (+ Alstroemeria_DIM.jpg)
+    // Space between the arrangement and each edge (fraction of canvas size).
+    // The pot is centered left-to-right; the whole arrangement top-to-bottom.
+    margin: 0.1,
+    // The PNG is as big as needed to keep both photos at their full
+    // resolution, but never bigger than this (px), to stay within memory.
+    maxSizePx: 6000,
+
+    // Where the plant starts when both images are loaded (you can then move it):
+    plantWidthToPot: 1.9, // plant width, as a multiple of the pot's width
+    plantOverlap: 0.4, // how far the plant's bottom sits into the pot (fraction of pot height)
+
+    // The soft shadow the leaves cast onto the pot. Copied from the Photoshop
+    // action "SHADOW MAKER": a black copy of the plant's outline, Gaussian
+    // blur 38.8px (on a 2000px image), Multiply at 47% opacity. It's only
+    // drawn on the pot, and only when the plant is on top.
+    shadow: {
+      color: "#000000", // black, as in the action (it gives the same result as Multiply)
+      opacity: 0.47, // 0–1
+      blur: 0.0194, // blur radius, fraction of canvas size (≈ 38.8px at 2000)
+      offsetY: 0, // push the shadow down (fraction of canvas size); 0 = like Photoshop
+      // The shadow only falls on the pot's solid body, below the top of the
+      // leaves. Parts thinner than this (fraction of the pot's width), like a
+      // hanging basket's wires and chains, never get shadow.
+      minThickness: 0.012,
     },
   },
 

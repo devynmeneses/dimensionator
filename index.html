@@ -32,107 +32,76 @@
         <h1>dimensionator</h1>
       </div>
 
-      <nav class="tabs" role="tablist">
-        <button class="tab active" data-panel="single" role="tab">single image</button>
-        <button class="tab" data-panel="multi" role="tab">multi image</button>
-        <button class="tab" data-panel="multipack" role="tab">multi-packs</button>
-        <button class="tab" data-panel="batch" role="tab">csv / batch</button>
+      <nav class="tabs" role="tablist" aria-label="Tools">
+        <button class="tab active" id="tab-images" data-panel="images" role="tab" aria-controls="images" aria-selected="true">images</button>
+        <button class="tab" id="tab-multipack" data-panel="multipack" role="tab" aria-controls="multipack" aria-selected="false" tabindex="-1">multi-packs</button>
+        <button class="tab" id="tab-potting" data-panel="potting" role="tab" aria-controls="potting" aria-selected="false" tabindex="-1">editor</button>
+        <button class="tab" id="tab-batch" data-panel="batch" role="tab" aria-controls="batch" aria-selected="false" tabindex="-1">csv / batch</button>
       </nav>
     </header>
 
     <!-- Shown only if the app's code fails to load (e.g. opened as a file) -->
     <p id="load-warning" class="load-warning">
       The app didn't start. Open it through a web server (GitHub Pages or
-      <code>python3 -m http.server</code>) instead of double-clicking index.html.
+      <code>python3 serve.py</code>) instead of double-clicking index.html.
     </p>
 
-    <!-- ============ SINGLE IMAGE ============ -->
-    <section id="single" class="panel active">
-      <div class="columns">
-        <div class="card">
-          <h2>Inputs</h2>
-
-          <div class="field">
-            <span class="field-label">Plant Image</span>
-            <div class="file-row">
-              <button type="button" id="single-file-button">Choose file</button>
-              <span id="single-file-name" class="file-name">No file selected</span>
-            </div>
-            <input id="single-file-input" type="file" accept="image/*" hidden />
-          </div>
-
-          <!-- Output choices (under "Legacy Options") and label inputs are created from src/outputs/index.js -->
-          <div id="single-outputs"></div>
-          <div id="single-fields" class="field-grid"></div>
-
-          <div class="actions">
-            <button id="single-download" class="primary" disabled>Download</button>
-          </div>
-
-          <p class="hint">Tip: Transparent PNGs give the most accurate plant edges.</p>
-        </div>
-
-        <div class="card">
-          <h2>Preview <span id="preview-caption" class="muted"></span></h2>
-          <div class="preview-frame">
-            <canvas id="preview"></canvas>
-            <span class="preview-placeholder">Choose an image to see a preview</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ MULTI IMAGE ============ -->
-    <section id="multi" class="panel">
+    <!-- ============ IMAGES (one image, or many in a table) ============ -->
+    <section id="images" class="panel active" role="tabpanel" aria-labelledby="tab-images">
       <div class="columns">
         <div class="card">
           <h2>Images</h2>
 
-          <div class="file-row">
-            <button type="button" id="multi-add-button">Add images</button>
-            <span id="multi-count" class="file-name">No images yet</span>
+          <div class="field">
+            <span class="field-label">Plant Images</span>
+            <div class="file-row">
+              <button type="button" id="images-add-button">Add images</button>
+              <span id="images-count" class="file-name">No images yet</span>
+            </div>
+            <input id="images-file-input" type="file" accept="image/*" multiple hidden />
           </div>
-          <input id="multi-file-input" type="file" accept="image/*" multiple hidden />
 
-          <div id="multi-outputs"></div>
+          <!-- Output choices (under "Legacy Options") are created from src/outputs/index.js -->
+          <div id="images-outputs"></div>
 
-          <!-- Rows and label columns are created by src/ui/multi-mode.js -->
-          <div class="table-wrap" id="multi-table-wrap" hidden>
+          <!-- One image: its label boxes. Several: the table. Both built by src/ui/images-mode.js -->
+          <div id="images-single-fields" class="field-grid"></div>
+          <div class="table-wrap" id="images-table-wrap" hidden>
             <table class="image-table">
-              <thead><tr id="multi-table-head"></tr></thead>
-              <tbody id="multi-table-body"></tbody>
+              <thead><tr id="images-table-head"></tr></thead>
+              <tbody id="images-table-body"></tbody>
             </table>
           </div>
 
           <div class="actions">
-            <button id="multi-download" class="primary" disabled>Download ZIP</button>
-            <button id="multi-clear" disabled>Remove all</button>
+            <button id="images-download" class="primary">Download</button>
+            <button id="images-clear" disabled>Remove all</button>
           </div>
 
-          <p id="multi-status" class="hint">
+          <p id="images-status" class="hint">
             Add as many images as you like. Click a row to preview it. Press Enter in a label box to
             jump to the same box on the next image. Type <code>=1</code> in a box to copy row 1's label
-            from the same column.
+            from the same column, or <code>-2</code> / <code>+2</code> to use the label next to it with 2 taken off / added.
           </p>
         </div>
 
         <div class="card">
-          <h2>Preview <span id="multi-preview-caption" class="muted"></span></h2>
-          <div class="preview-nav">
-            <button type="button" id="multi-prev" aria-label="Previous image" disabled>&#8249;</button>
-            <span id="multi-preview-name" class="preview-name">No image selected</span>
-            <button type="button" id="multi-next" aria-label="Next image" disabled>&#8250;</button>
+          <h2>Preview <span id="images-preview-caption" class="muted"></span></h2>
+          <div class="preview-nav" id="images-preview-nav" hidden>
+            <button type="button" id="images-prev" class="icon-button" data-tip-side="start" aria-label="Previous image" data-tip="Previous image (←)" aria-keyshortcuts="ArrowLeft" disabled><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+            <span id="images-preview-name" class="preview-name">No image selected</span>
+            <button type="button" id="images-next" class="icon-button" data-tip-side="end" aria-label="Next image" data-tip="Next image (→)" aria-keyshortcuts="ArrowRight" disabled><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
           </div>
           <div class="preview-frame">
-            <canvas id="multi-preview"></canvas>
-            <span class="preview-placeholder">Add images to see a preview</span>
+            <canvas id="images-preview"></canvas>
+            <span class="preview-placeholder">Add or drop an image to see a preview</span>
           </div>
         </div>
       </div>
     </section>
 
     <!-- ============ MULTI-PACKS ============ -->
-    <section id="multipack" class="panel">
+    <section id="multipack" class="panel" role="tabpanel" aria-labelledby="tab-multipack">
       <div class="columns">
         <div class="card">
           <h2>Multi-pack</h2>
@@ -141,7 +110,7 @@
             <span class="field-label">Plant Image</span>
             <div class="file-row">
               <button type="button" id="multipack-file-button">Choose file</button>
-              <span id="multipack-file-name" class="file-name">No file selected</span>
+              <span id="multipack-file-name" class="file-name load-status">No file selected</span>
             </div>
             <input id="multipack-file-input" type="file" accept="image/*" hidden />
           </div>
@@ -153,7 +122,7 @@
           </div>
 
           <div class="actions">
-            <button id="multipack-download" class="primary" disabled>Download</button>
+            <button id="multipack-download" class="primary">Download</button>
           </div>
 
           <p class="hint">
@@ -166,14 +135,99 @@
           <h2>Preview <span id="multipack-preview-caption" class="muted"></span></h2>
           <div class="preview-frame">
             <canvas id="multipack-preview"></canvas>
-            <span class="preview-placeholder">Choose an image to see a preview</span>
+            <span class="preview-placeholder">Choose or drop an image to see a preview</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ EDITOR (plant + pot) ============ -->
+    <section id="potting" class="panel" role="tabpanel" aria-labelledby="tab-potting">
+      <div class="columns">
+        <div class="card">
+          <h2>Editor</h2>
+
+          <div class="field">
+            <span class="field-label">Images</span>
+            <div class="file-row">
+              <button type="button" id="pot-both-button">Choose plant + pot</button>
+              <span id="pot-load-error" class="file-name load-status"></span>
+            </div>
+            <input id="pot-both-input" type="file" accept="image/*" multiple hidden />
+          </div>
+
+          <!-- Shown once images are chosen, to replace one on its own -->
+          <div class="field" id="pot-plant-field" hidden>
+            <span class="field-label">Plant Image</span>
+            <div class="file-row">
+              <button type="button" id="pot-plant-button">Choose file</button>
+              <span id="pot-plant-name" class="file-name">No file selected</span>
+            </div>
+            <input id="pot-plant-input" type="file" accept="image/*" hidden />
+          </div>
+
+          <!-- Between the two images: swaps which one is the plant and which the pot -->
+          <div class="switch-row" id="pot-switch-row" hidden>
+            <button type="button" id="pot-switch" class="link-button" title="Use the plant image as the pot and the pot image as the plant" disabled>&#8645; switch plant and pot</button>
+          </div>
+
+          <!-- Shown once images are chosen, to replace one on its own -->
+          <div class="field" id="pot-pot-field" hidden>
+            <span class="field-label">Pot Image</span>
+            <div class="file-row">
+              <button type="button" id="pot-pot-button">Choose file</button>
+              <span id="pot-pot-name" class="file-name">No file selected</span>
+            </div>
+            <input id="pot-pot-input" type="file" accept="image/*" hidden />
+          </div>
+
+          <label class="field">
+            <span class="field-label">Base File Name</span>
+            <input type="text" id="pot-base-name" placeholder="e.g., Alstroemeria" spellcheck="false" />
+          </label>
+
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="pot-shadow" checked /> Leaf shadow</label>
+            <label class="check"><input type="checkbox" id="pot-dim" /> Dimension image</label>
+          </div>
+          <!-- Height / Width labels, shown while "Dimension image" is ticked -->
+          <div id="pot-dim-fields" class="field-grid"></div>
+
+          <div class="actions">
+            <button id="pot-download" class="primary">Download PNG</button>
+            <button id="pot-reset" disabled>Reset arrangement</button>
+          </div>
+
+          <ul class="notes">
+            <li>Pick both images at once (hold Cmd to select two), or drop both onto this tab. The greener one is used as the plant, or the one with "pot" in its name as the pot; if it guesses wrong, click <em>switch plant and pot</em>. Replace either one later and the arrangement is kept.</li>
+            <li>Click the plant or the pot to select it, then drag to move it.</li>
+            <li>Drag a corner, or scroll, to resize. Arrow keys nudge (Shift for bigger steps); <code>+</code> / <code>-</code> resize.</li>
+            <li>The dashed square is what gets saved as <code>Name_SILO.png</code>: a transparent PNG with the pot centered and 10% space on the tightest side, at the photos' full resolution. Tick <em>Dimension image</em> to also download <code>Name_DIM.jpg</code> as a second file.</li>
+            <li>The shadow is the Photoshop "Shadow Maker" look, drawn only on the pot's solid body below the leaves, so a hanging basket's hook, chains and wires stay unshaded.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h2><span id="pot-title">Arrange</span> <span id="pot-caption" class="muted"></span></h2>
+          <!-- Shown while "Dimension image" is ticked -->
+          <div id="pot-view" class="choice-pills view-pills" role="radiogroup" aria-label="Show" hidden>
+            <button type="button" role="radio" data-view="arrange">arrange</button>
+            <button type="button" role="radio" data-view="dim">dim preview</button>
+          </div>
+          <div class="preview-frame">
+            <canvas id="pot-editor" class="editor-canvas" tabindex="0" aria-label="Arrangement editor"></canvas>
+            <span class="preview-placeholder">Choose or drop a plant image and a pot image</span>
+          </div>
+          <div class="preview-frame" hidden>
+            <canvas id="pot-dim-preview"></canvas>
+            <span class="preview-placeholder">Choose a plant image and a pot image</span>
           </div>
         </div>
       </div>
     </section>
 
     <!-- ============ BATCH ============ -->
-    <section id="batch" class="panel">
+    <section id="batch" class="panel" role="tabpanel" aria-labelledby="tab-batch">
       <div class="columns">
         <div class="card">
           <h2>Batch</h2>
@@ -194,7 +248,7 @@
           <div id="batch-outputs"></div>
 
           <div class="actions">
-            <button id="batch-run" class="primary" disabled>Run → Download</button>
+            <button id="batch-run" class="primary">Run → Download</button>
           </div>
 
           <pre id="batch-log" class="log"></pre>

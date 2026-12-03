@@ -1,6 +1,13 @@
 /**
- * "Multi Image" tab: add several images, type each one's labels in a table,
- * flip through previews, and download everything as one ZIP. No CSV needed.
+ * "Images" tab: add one image or many.
+ *
+ *   - ONE image: a simple layout. Its labels are ordinary text boxes, and the
+ *     download is the file itself (or Name_EXPORT.zip for several outputs).
+ *   - SEVERAL images: a table with one row per image, previews you can flip
+ *     through, and one timestamped ZIP. No CSV needed.
+ *
+ * Both layouts show the same list of images, so adding a second image keeps
+ * what was typed for the first, and removing back down to one switches back.
  *
  * The table has one row per image. Its label columns come from the checked
  * outputs' `fields` (e.g. DIM → Height Label, Width Label), so they appear
@@ -14,27 +21,33 @@
 import { ALL_SUFFIXES, OUTPUT_TYPES } from "../outputs/index.js";
 import { baseName, exportZipName, timestamp } from "../naming.js";
 import { downloadBlob, makeZip } from "../download.js";
-import { prepareSource, renderToFile } from "../render.js";
-import { isImageFile } from "../batch/run-batch.js";
-import { parseReference, resolveCell, updateAfterRowRemoved } from "../references.js";
+import { renderToFile } from "../render.js";
+import { IMAGE_FORMATS, enableFileDrop, loadImageFile } from "./files.js";
+import { resolveLabel, updateAfterRowRemoved } from "../references.js";
+import { markShortcut } from "./label-fields.js";
+import { confirmAction } from "./confirm.js";
+import { icon } from "./icons.js";
 import { createOutputPicker } from "./output-picker.js";
 import { createPreview, debounce, previewOutput } from "./preview.js";
 
-export function setupMultiMode() {
+export function setupImagesMode() {
+  const $ = (id) => document.getElementById(id);
   const el = {
-    panel: document.getElementById("multi"),
-    addButton: document.getElementById("multi-add-button"),
-    fileInput: document.getElementById("multi-file-input"),
-    count: document.getElementById("multi-count"),
-    tableWrap: document.getElementById("multi-table-wrap"),
-    tableHead: document.getElementById("multi-table-head"),
-    tableBody: document.getElementById("multi-table-body"),
-    downloadButton: document.getElementById("multi-download"),
-    clearButton: document.getElementById("multi-clear"),
-    status: document.getElementById("multi-status"),
-    prevButton: document.getElementById("multi-prev"),
-    nextButton: document.getElementById("multi-next"),
-    previewName: document.getElementById("multi-preview-name"),
+    panel: $("images"),
+    addButton: $("images-add-button"),
+    fileInput: $("images-file-input"),
+    count: $("images-count"),
+    singleFields: $("images-single-fields"),
+    tableWrap: $("images-table-wrap"),
+    tableHead: $("images-table-head"),
+    tableBody: $("images-table-body"),
+    downloadButton: $("images-download"),
+    clearButton: $("images-clear"),
+    status: $("images-status"),
+    nav: $("images-preview-nav"),
+    prevButton: $("images-prev"),
+    nextButton: $("images-next"),
+    previewName: $("images-preview-name"),
   };
 
   /**
@@ -45,16 +58,20 @@ export function setupMultiMode() {
   const items = [];
   let selectedIndex = -1;
   let busy = false;
-  const defaultHint = el.status.textContent.trim().replace(/\s+/g, " ");
+  let lastMessage = ""; // the status message under the buttons
+  let lastIsError = false;
+  let shownLayout = "single";
+  const hints = {
+    empty: `Add one image for a quick DIM, or several at once to type their labels in a table. ${IMAGE_FORMATS} files work, and you can drop them anywhere on this tab.`,
+    single: "Tip: Transparent PNGs give the most accurate plant edges. Add more images to label several at once.",
+    multi: el.status.textContent.trim().replace(/\s+/g, " "),
+  };
 
-  const picker = createOutputPicker(document.getElementById("multi-outputs"), () => {
+  const picker = createOutputPicker($("images-outputs"), () => {
     renderTable();
     refreshPreview();
   });
-  const preview = createPreview(
-    document.getElementById("multi-preview"),
-    document.getElementById("multi-preview-caption"),
-  );
+  const preview = createPreview($("images-preview"), $("images-preview-caption"));
   const refreshPreviewSoon = debounce(refreshPreview, 150);
 
   // ---------------------------------------------------------------------------
@@ -69,8 +86,18 @@ export function setupMultiMode() {
     await addFiles(files);
   });
 
-  el.clearButton.addEventListener("click", () => {
-    if (!confirm(`Remove all ${items.length} images? Any labels you typed will be lost.`)) return;
+  enableFileDrop(el.panel, "Drop images to add them", addFiles);
+  el.clearButton.addEventListener("click", async () => {
+    // Only ask when something would be lost beyond re-adding one image.
+    if (items.length > 1 || hasTypedLabels(0)) {
+      const many = items.length > 1;
+      const confirmed = await confirmAction({
+        title: many ? `Remove all ${items.length} images?` : `Remove ${items[0].source.name}?`,
+        body: "The labels you typed will be lost. The image files on your computer aren't touched.",
+        confirmLabel: many ? `Remove ${items.length} images` : "Remove image",
+      });
+      if (!confirmed) return;
+    }
     items.forEach((item) => item.source.image.close());
     items.length = 0;
     selectedIndex = -1;
@@ -84,7 +111,7 @@ export function setupMultiMode() {
 
   // ← / → flip through previews (unless you're typing in a box).
   document.addEventListener("keydown", (event) => {
-    if (!el.panel.classList.contains("active") || event.target.matches?.("input, textarea")) return;
+    if (!el.panel.classList.contains("active") || items.length < 2 || event.target.matches?.("input, textarea")) return;
     if (event.key === "ArrowLeft") select(selectedIndex - 1, { scroll: true });
     if (event.key === "ArrowRight") select(selectedIndex + 1, { scroll: true });
   });
@@ -99,29 +126,26 @@ export function setupMultiMode() {
 
   async function addFiles(files) {
     const problems = [];
-    setStatus(`Loading ${files.length} image(s)…`);
 
-    for (const file of files) {
-      if (!isImageFile(file)) {
-        problems.push(`${file.name} (not an image)`);
-        continue;
-      }
+    for (const [index, file] of files.entries()) {
+      setStatus(files.length > 1 ? `Loading ${index + 1} of ${files.length}: ${file.name}…` : `Loading ${file.name}…`);
       // Two inputs with the same base name would produce the same output file names.
       if (items.some((item) => sameBaseName(item.source.name, file.name))) {
-        problems.push(`${file.name} (an image with this name is already added)`);
+        problems.push(`${file.name} is already added (two images can't share a name)`);
         continue;
       }
       try {
-        items.push({ source: await prepareSource(file), values: {} });
-      } catch {
-        problems.push(`${file.name} (couldn't be read)`);
+        items.push({ source: await loadImageFile(file), values: {} });
+      } catch (error) {
+        problems.push(error.message);
       }
     }
 
     if (selectedIndex < 0 && items.length > 0) selectedIndex = 0;
     renderTable();
     refreshPreview();
-    setStatus(problems.length ? `Skipped: ${problems.join("; ")}` : "");
+    const skipped = problems.length === 1 ? "Skipped 1 file" : `Skipped ${problems.length} files`;
+    setStatus(problems.length ? `${skipped}: ${problems.join(". ")}.` : "", { error: problems.length > 0 });
   }
 
   function removeItem(index) {
@@ -152,9 +176,18 @@ export function setupMultiMode() {
   //  Table
   // ---------------------------------------------------------------------------
 
-  /** Rebuilds the table. Called when images are added/removed or outputs change. */
+  /**
+   * Rebuilds whichever layout fits: the single-image label boxes for one
+   * image, the table for several. Called when images are added/removed or
+   * outputs change.
+   */
   function renderTable() {
     const columns = labelColumns();
+    const single = items.length === 1;
+    el.panel.classList.toggle("single-image", single);
+    el.singleFields.replaceChildren(...(single ? columns.map(singleField) : []));
+    el.nav.hidden = items.length < 2;
+    el.clearButton.textContent = single ? "Remove" : "Remove all";
 
     el.tableHead.replaceChildren(
       headerCell("#"),
@@ -164,8 +197,16 @@ export function setupMultiMode() {
     );
     el.tableBody.replaceChildren(...items.map((item, index) => tableRow(item, index, columns)));
 
-    el.tableWrap.hidden = items.length === 0;
-    el.count.textContent = items.length ? `${items.length} image(s)` : "No images yet";
+    el.tableWrap.hidden = items.length < 2;
+    el.count.textContent = single ? items[0].source.name : items.length ? `${items.length} images` : "No images yet";
+    el.count.title = single ? items[0].source.name : "";
+    el.addButton.textContent = items.length ? "Add more" : "Add images";
+    el.downloadButton.textContent = items.length > 1 ? "Download ZIP" : "Download";
+    // A message about the other layout (e.g. "Downloaded …zip") no longer applies.
+    const layout = single ? "single" : "multi";
+    if (layout !== shownLayout) lastMessage = "";
+    shownLayout = layout;
+    setStatus(lastMessage, { error: lastIsError });
     updateButtons();
     highlightSelectedRow();
     showReferenceResults();
@@ -180,6 +221,24 @@ export function setupMultiMode() {
     const th = document.createElement("th");
     th.textContent = text;
     return th;
+  }
+
+  /** A plain text box for one label of the only image (single layout). */
+  function singleField({ output, field }) {
+    const label = document.createElement("label");
+    label.className = "field";
+    label.innerHTML = `<span class="field-label"></span><span class="label-cell"><input type="text" /><span class="reference-result"></span></span>`;
+    label.querySelector(".field-label").textContent = field.label;
+    const input = label.querySelector("input");
+    input._column = { output, field };
+    input.placeholder = field.placeholder ?? "";
+    input.value = typedText(0, output, field);
+    input.addEventListener("input", () => {
+      items[0].values[output.id] = { ...items[0].values[output.id], [field.id]: input.value.trim() };
+      showReferenceResults(); // the other box may be "+X" / "-X" of this one
+      refreshPreviewSoon();
+    });
+    return label;
   }
 
   function tableRow(item, index, columns) {
@@ -231,11 +290,20 @@ export function setupMultiMode() {
     const removeButton = document.createElement("button");
     removeButton.type = "button";
     removeButton.className = "remove-button";
-    removeButton.textContent = "✕";
-    removeButton.title = `Remove ${item.source.name}`;
+    removeButton.innerHTML = icon("x");
+    removeButton.dataset.tip = `Remove ${item.source.name}`;
+    removeButton.dataset.tipSide = "left";
     removeButton.setAttribute("aria-label", `Remove ${item.source.name}`);
-    removeButton.addEventListener("click", (event) => {
+    removeButton.addEventListener("click", async (event) => {
       event.stopPropagation(); // don't also select the row
+      if (hasTypedLabels(index)) {
+        const confirmed = await confirmAction({
+          title: `Remove ${item.source.name}?`,
+          body: "The labels typed in its row will be lost. Rows that copy it (=N) keep its current value.",
+          confirmLabel: "Remove image",
+        });
+        if (!confirmed) return;
+      }
       removeItem(index);
     });
     removeCell.append(removeButton);
@@ -260,22 +328,20 @@ export function setupMultiMode() {
     [...el.tableBody.rows].forEach((row, i) => row.classList.toggle("selected", i === selectedIndex));
   }
 
-  /** Marks every "=N" box with what it resolves to, or why it's broken. */
+  /** Marks every "=N" / "+X" / "-X" box with what it works out to, or why it's broken. */
   function showReferenceResults() {
     const columns = labelColumns();
     [...el.tableBody.rows].forEach((row, index) => {
       columns.forEach(({ output, field }) => {
         const input = row.querySelector(`[data-column="${output.id}.${field.id}"]`);
-        const result = input.nextElementSibling;
-        const isReference = parseReference(input.value.trim()) !== null;
-        const { value, error } = resolvedValue(index, output, field);
-
-        input.classList.toggle("is-reference", isReference && !error);
-        input.classList.toggle("is-broken", Boolean(error));
-        result.textContent = !isReference ? "" : error ? "!" : `→ ${value || "(empty)"}`;
-        input.title = error ?? (isReference ? `Copies row ${parseReference(input.value.trim())}: ${value || "(empty)"}` : "");
+        markShortcut(input, resolvedValue(index, output, field));
       });
     });
+    // The single-image label boxes, if they're showing.
+    for (const input of el.singleFields.querySelectorAll("input")) {
+      const { output, field } = input._column;
+      markShortcut(input, resolvedValue(0, output, field));
+    }
   }
 
   function refreshPreview() {
@@ -302,11 +368,24 @@ export function setupMultiMode() {
 
   async function downloadAll() {
     const outputs = picker.selected();
-    if (items.length === 0 || outputs.length === 0) return;
+    // The button stays clickable, so say what's missing instead of doing nothing.
+    if (items.length === 0) {
+      setStatus("Add at least one image to download. Use Add images, or drop files on this tab.", { error: true });
+      el.addButton.focus();
+      return;
+    }
+    if (outputs.length === 0) {
+      setStatus("Tick at least one output under legacy options to download.", { error: true });
+      return;
+    }
 
     busy = true;
     updateButtons();
     try {
+      if (items.length === 1) {
+        await downloadSingle(outputs);
+        return;
+      }
       const folder = timestamp();
       const zipEntries = [];
 
@@ -323,11 +402,27 @@ export function setupMultiMode() {
       downloadBlob(await makeZip(zipEntries), zipName);
       setStatus(`Downloaded ${zipName} (${zipEntries.length} files).${blankLabelWarning()}`);
     } catch (error) {
-      setStatus(`Something went wrong: ${error.message ?? error}`);
+      console.error(error);
+      setStatus(`The download couldn't be built (${error.message ?? error}). Your labels are kept, so try Download again.`, { error: true });
     } finally {
       busy = false;
       updateButtons();
     }
+  }
+
+  /** One image: the file itself, or Name_EXPORT.zip when there are several outputs. */
+  async function downloadSingle(outputs) {
+    const { source } = items[0];
+    const files = [];
+    for (const output of outputs) files.push(await renderToFile(output, source, resolvedValues(0, output)));
+
+    if (files.length === 1) {
+      downloadBlob(files[0].blob, files[0].name);
+    } else {
+      const zip = await makeZip(files.map((f) => ({ path: f.name, blob: f.blob })));
+      downloadBlob(zip, `${baseName(source.name, ALL_SUFFIXES)}_EXPORT.zip`);
+    }
+    setStatus("");
   }
 
   /** A note listing images with empty labels (including broken "=N" references), or "". */
@@ -344,14 +439,25 @@ export function setupMultiMode() {
   //  Label values
   // ---------------------------------------------------------------------------
 
+  /** True if any label box in the row has something typed in it. */
+  function hasTypedLabels(index) {
+    return Object.values(items[index]?.values ?? {}).some((fields) => Object.values(fields).some(Boolean));
+  }
+
   /** What was typed in a cell (may be a reference like "=1"). */
   function typedText(index, output, field) {
     return items[index]?.values[output.id]?.[field.id] ?? "";
   }
 
-  /** A cell's final value, with "=N" references followed: { value, error? } */
+  /** A cell's final value, with "=N" references and "+X" / "-X" adjustments applied: { value, error? } */
   function resolvedValue(index, output, field) {
-    return resolveCell((i) => typedText(i, output, field), items.length, index);
+    return resolveLabel(
+      (i, fieldId) => typedText(i, output, { id: fieldId }),
+      items.length,
+      index,
+      field.id,
+      output.fields.map((f) => f.id),
+    );
   }
 
   /** All of one output's label values for a row, ready to render, e.g. { height: '14"' } */
@@ -364,17 +470,21 @@ export function setupMultiMode() {
   // ---------------------------------------------------------------------------
 
   function updateButtons() {
-    el.downloadButton.disabled = busy || items.length === 0 || picker.selected().length === 0;
+    el.downloadButton.disabled = busy; // otherwise clickable: an empty click explains what's missing
     el.clearButton.disabled = busy || items.length === 0;
     el.addButton.disabled = busy;
   }
 
   /** Shows a message under the buttons, or the usage hint when there's nothing to say. */
-  function setStatus(message) {
-    el.status.textContent = message || defaultHint;
+  function setStatus(message, { error = false } = {}) {
+    lastMessage = message;
+    lastIsError = error && !!message;
+    el.status.classList.toggle("error-text", lastIsError);
+    el.status.textContent = message || (items.length === 1 ? hints.single : items.length ? hints.multi : hints.empty);
   }
 }
 
 function sameBaseName(a, b) {
   return baseName(a, ALL_SUFFIXES).toLowerCase() === baseName(b, ALL_SUFFIXES).toLowerCase();
 }
+

@@ -11,7 +11,7 @@ import { parseCsv, csvValue, csvHasColumn } from "../src/batch/csv.js";
 import { analyzePlant } from "../src/core/analyze-plant.js";
 import { placePlant } from "../src/core/place-plant.js";
 import { boxWidth, boxHeight } from "../src/core/box.js";
-import { parseReference, resolveCell, updateAfterRowRemoved } from "../src/references.js";
+import { adjustLabel, parseAdjustment, parseReference, resolveCell, resolveLabel, updateAfterRowRemoved } from "../src/references.js";
 import { PACK_SIZES, multipackOutput, slotPositions } from "../src/outputs/multipack.js";
 import { prepareSource } from "../src/render.js";
 
@@ -116,9 +116,13 @@ test("naming: strips known suffixes and extension", () => {
   equal(baseName("Big.Fern_SILO.png", ALL_SUFFIXES), "Big.Fern");
 });
 
-test("naming: multi-pack names", () => {
-  equal(baseName("Fern_4PACK.png", ALL_SUFFIXES), "Fern");
-  equal(outputFileName("Fern_SILO.png", "_8PACK", ALL_SUFFIXES, ".jpg"), "Fern_8PACK.jpg");
+test("naming: multi-pack names end in _MULTIPACK, replacing other suffixes", () => {
+  for (const input of ["Fern.png", "Fern_SILO.png", "Fern_DIM.jpg", "Fern_SILO_DIM.jpg", "Fern_SILO-2200x2200.jpg", "Fern_4PACK.jpg", "Fern_MULTIPACK.jpg"]) {
+    for (const count of [2, 8]) {
+      equal(outputFileName(input, multipackOutput(count).fileSuffix, ALL_SUFFIXES, ".jpg"), "Fern_MULTIPACK.jpg", `${input}, ${count}-pack`);
+    }
+  }
+  equal(baseName("Fern_MULTIPACK.png", ALL_SUFFIXES), "Fern");
 });
 
 test("naming: builds output file names", () => {
@@ -154,14 +158,45 @@ test("references: parsing =N", () => {
 test("references: resolving values, chains, and broken references", () => {
   const column = ['14"', "=1", "=2", "=9", "=6", "=5", "", "=7"];
   const resolve = (i) => resolveCell((r) => column[r], column.length, i);
-  equal(resolve(0), { value: '14"' });
-  equal(resolve(1), { value: '14"' }, "=1");
-  equal(resolve(2), { value: '14"' }, "chain =2 → =1");
+  equal(resolve(0), { value: '14"', row: 0 });
+  equal(resolve(1), { value: '14"', row: 0 }, "=1");
+  equal(resolve(2), { value: '14"', row: 0 }, "chain =2 → =1");
   equal(resolve(3).value, "", "missing row");
   equal(Boolean(resolve(3).error), true, "missing row error");
   equal(Boolean(resolve(4).error), true, "loop error");
-  equal(resolve(7), { value: "" }, "reference to an empty row is just empty");
+  equal(resolve(7), { value: "", row: 6 }, "reference to an empty row is just empty");
   equal(Boolean(resolveCell(() => "=1", 1, 0).error), true, "row refers to itself");
+});
+
+test("adjustments: -X / +X change every number in the neighbouring label", () => {
+  equal(parseAdjustment("-2"), -2);
+  equal(parseAdjustment('+ 1.5"'), 1.5);
+  equal(parseAdjustment('20"-22"'), null);
+  equal(parseAdjustment("2"), null, "plain numbers aren't adjustments");
+  equal(adjustLabel('20"-22"', -2), { value: '18"-20"' });
+  equal(adjustLabel('20"-22"', 2), { value: '22"-24"' });
+  equal(adjustLabel('14"', 0.5), { value: '14.5"' });
+  equal(Boolean(adjustLabel('1"', -2).error), true, "below zero");
+  equal(Boolean(adjustLabel('10 1/2"', 1).error), true, "fractions");
+});
+
+test("adjustments: width -2 uses the height, height +2 uses the width, with =N rows", () => {
+  const ids = ["height", "width"];
+  // rows: 0 = 20"-22" / -2,   1 = =1 / =1,   2 = +2 / 14",   3 = -1 / -1 (broken)
+  const table = [
+    { height: '20"-22"', width: "-2" },
+    { height: "=1", width: "=1" },
+    { height: "+2", width: '14"' },
+    { height: "-1", width: "-1" },
+  ];
+  const get = (row, id) => table[row][id];
+  const resolve = (row, id) => resolveLabel(get, table.length, row, id, ids);
+  equal(resolve(0, "width"), { value: '18"-20"' }, "width = height - 2");
+  equal(resolve(0, "height"), { value: '20"-22"' });
+  equal(resolve(1, "width"), { value: '18"-20"' }, "=1 copies row 1's worked-out width");
+  equal(resolve(2, "height"), { value: '16"' }, "height = width + 2");
+  equal(Boolean(resolve(3, "width").error), true, "both columns adjustments");
+  equal(resolveLabel((_, id) => ({ height: '20"', width: "-2" })[id], 1, 0, "width", ids), { value: '18"' }, "no table");
 });
 
 test("references: removing a row keeps references on the same images", () => {
@@ -400,6 +435,226 @@ test("multi-pack: each pot sits on its spot, even with lopsided leaves", () => {
     const found = analyzePlant(half, { ...SETTINGS.detection, backgroundMode: "white" });
     near(left + found.potCenterX, slot.x, 3, "pot x");
   }
+});
+
+// ---------------------------------------------------------------------------
+//  Editor (plant + pot)
+// ---------------------------------------------------------------------------
+
+const sceneModule = await import("../src/core/scene.js");
+const { makeLayer, arrange, hitTest, layerBox, sceneBounds } = sceneModule;
+const { pottedLayout, pottedSource, renderPotted } = await import("../src/outputs/potted.js");
+
+/** A transparent canvas with one shape drawn by `draw(ctx)`. */
+function shape(width, height, draw) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  draw(canvas.getContext("2d"));
+  return { name: "test.png", image: canvas, analysis: analyzePlant(canvas, SETTINGS.detection) };
+}
+const potSource = shape(900, 800, (ctx) => {
+  ctx.fillStyle = "#9a948e";
+  ctx.beginPath();
+  ctx.moveTo(100, 100); ctx.lineTo(800, 100); ctx.lineTo(650, 700); ctx.lineTo(250, 700);
+  ctx.fill();
+});
+const plantSource = shape(1100, 1000, (ctx) => {
+  ctx.fillStyle = "#3d7a3a";
+  ctx.beginPath();
+  ctx.ellipse(550, 500, 500, 450, 0, 0, Math.PI * 2);
+  ctx.fill();
+});
+
+function pottedScene() {
+  const pot = makeLayer("pot", potSource);
+  const plant = makeLayer("plant", plantSource);
+  arrange(plant, pot, SETTINGS.potting);
+  return [pot, plant];
+}
+
+/** Box around the visible (alpha > 0) pixels of a canvas. */
+function visibleBox(canvas) {
+  const { data, width, height } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+  const box = { left: width, top: height, right: 0, bottom: 0 };
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] > 0) {
+        box.left = Math.min(box.left, x); box.right = Math.max(box.right, x + 1);
+        box.top = Math.min(box.top, y); box.bottom = Math.max(box.bottom, y + 1);
+      }
+    }
+  }
+  return box;
+}
+
+test("editor: starting arrangement centers the plant on the pot and sinks it in", () => {
+  const [pot, plant] = pottedScene();
+  const potBox = layerBox(pot);
+  const plantBox = layerBox(plant);
+  near((plantBox.left + plantBox.right) / 2, (potBox.left + potBox.right) / 2, 0.5, "x");
+  near(boxWidth(plantBox), boxWidth(potBox) * SETTINGS.potting.plantWidthToPot, 0.5, "width");
+  near(plantBox.bottom, potBox.top + boxHeight(potBox) * SETTINGS.potting.plantOverlap, 0.5, "overlap");
+});
+
+test("editor: square, transparent, pot centered, 10% margin, equal top and bottom", () => {
+  const layers = pottedScene();
+  layers[1].x += 120; // plant pushed right of the pot: the pot must still be centered
+  const canvas = renderPotted(layers, { shadow: false });
+  const { size, view } = pottedLayout(layers);
+  equal([canvas.width, canvas.height], [size, size], "size");
+  equal(canvas.getContext("2d").getImageData(0, 0, 1, 1).data[3], 0, "corner alpha");
+
+  const potBox = layerBox(layers[0]);
+  near(((potBox.left + potBox.right) / 2) * view.scale + view.x, size / 2, 1, "pot center");
+
+  const box = visibleBox(canvas);
+  const margins = [box.left, size - box.right, box.top, size - box.bottom];
+  near(Math.min(...margins), size * SETTINGS.potting.margin, 2, "tightest margin");
+  near(box.top, size - box.bottom, 2, "top vs bottom");
+});
+
+test("editor: shadow darkens only the pot, and only when the plant is on top", () => {
+  const layers = pottedScene();
+  const plain = renderPotted(layers, { shadow: false });
+  const shaded = renderPotted(layers, { shadow: true });
+  const a = plain.getContext("2d").getImageData(0, 0, plain.width, plain.height).data;
+  const b = shaded.getContext("2d").getImageData(0, 0, plain.width, plain.height).data;
+
+  // Where the pot is in the output, from a pot-only render with the same framing.
+  const { view } = pottedLayout(layers);
+  const potOnly = document.createElement("canvas");
+  potOnly.width = potOnly.height = plain.width;
+  const potCtx = potOnly.getContext("2d");
+  potCtx.drawImage(potSource.image,
+    potSource.analysis.bounds.left, potSource.analysis.bounds.top,
+    boxWidth(potSource.analysis.bounds), boxHeight(potSource.analysis.bounds),
+    layerBox(layers[0]).left * view.scale + view.x, layerBox(layers[0]).top * view.scale + view.y,
+    boxWidth(layerBox(layers[0])) * view.scale, boxHeight(layerBox(layers[0])) * view.scale);
+  const pot = potCtx.getImageData(0, 0, plain.width, plain.height).data;
+
+  let darkened = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    if (a[i + 3] !== b[i + 3]) throw new Error("the shadow changed transparency");
+    if (b[i] < a[i] - 2) {
+      darkened++;
+      if (pot[i + 3] === 0) throw new Error("the shadow darkened something that isn't the pot");
+    }
+  }
+  if (darkened < 1000) throw new Error(`expected a visible shadow, ${darkened} pixels darkened`);
+
+  layers.reverse(); // pot on top: no shadow
+  const potOnTop = renderPotted(layers, { shadow: true }).getContext("2d").getImageData(0, 0, plain.width, plain.height).data;
+  const noShadow = renderPotted(layers, { shadow: false }).getContext("2d").getImageData(0, 0, plain.width, plain.height).data;
+  equal(potOnTop.every((v, i) => v === noShadow[i]), true, "pot on top is unshaded");
+});
+
+test("editor: clicking a transparent corner of the plant selects the pot under it", () => {
+  const [pot, plant] = pottedScene();
+  const layers = [pot, plant];
+  const plantBox = layerBox(plant);
+  const potBox = layerBox(pot);
+  equal(hitTest(layers, { x: (plantBox.left + plantBox.right) / 2, y: (plantBox.top + plantBox.bottom) / 2 })?.id, "plant");
+  // Bottom-left corner of the plant's box is outside the ellipse but over the pot.
+  const corner = { x: plantBox.left + 5, y: plantBox.bottom - 5 };
+  equal(corner.y > potBox.top, true, "corner overlaps the pot's box");
+  equal(hitTest(layers, corner)?.id ?? null, hitTest([pot], corner)?.id ?? null, "falls through to the pot");
+  equal(hitTest(layers, { x: potBox.left - 50, y: potBox.bottom + 50 }), null, "empty space");
+});
+
+test("editor: guesses which image is the plant (greener) and which the pot", () => {
+  const { guessPlantAndPot } = sceneModule;
+  equal(guessPlantAndPot(potSource, plantSource).plant, plantSource, "greener is the plant");
+  equal(guessPlantAndPot(plantSource, potSource).pot, potSource, "either order");
+  const named = { ...plantSource, name: "Blue Pot.png" }; // a green pot, named as one
+  equal(guessPlantAndPot(named, { ...potSource, name: "Fern.png" }).pot, named, "file name wins");
+});
+
+test("editor: replacing an image keeps its spot and width", () => {
+  const [pot, plant] = pottedScene();
+  plant.x += 77;
+  const before = layerBox(plant);
+  const after = layerBox(sceneModule.replaceLayer(plant, potSource));
+  near(boxWidth(after), boxWidth(before), 0.5, "width");
+  near((after.left + after.right) / 2, (before.left + before.right) / 2, 0.5, "center");
+  near(after.bottom, before.bottom, 0.5, "bottom");
+});
+
+test("editor: hanging basket – no shadow on the hook or wires, only the basket below the leaves", () => {
+  // A bowl (rim at y=520) hung from a hook by three thin wires.
+  const basket = shape(900, 900, (ctx) => {
+    ctx.fillStyle = "#6b5a48";
+    ctx.beginPath();
+    ctx.ellipse(450, 520, 380, 300, 0, 0, Math.PI);
+    ctx.fill();
+    ctx.strokeStyle = "#333333";
+    ctx.lineWidth = 3;
+    for (const x of [90, 450, 810]) {
+      ctx.beginPath(); ctx.moveTo(450, 90); ctx.lineTo(x, 520); ctx.stroke();
+    }
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(450, 55, 35, 0, Math.PI * 2); ctx.stroke(); // hook
+  });
+  const pot = makeLayer("pot", basket);
+  const plant = makeLayer("plant", plantSource);
+  // Leaves sit in the bowl: about as wide as it, bottom 120px below the rim, top below the hook.
+  const bowlWidth = 760;
+  plant.scale = bowlWidth / boxWidth(plant.crop);
+  plant.x = 450 - basket.analysis.bounds.left - bowlWidth / 2;
+  plant.y = 640 - basket.analysis.bounds.top - boxHeight(plant.crop) * plant.scale;
+  const layers = [pot, plant];
+
+  const plain = renderPotted(layers, { shadow: false });
+  const shaded = renderPotted(layers, { shadow: true });
+  const a = plain.getContext("2d").getImageData(0, 0, plain.width, plain.height).data;
+  const b = shaded.getContext("2d").getImageData(0, 0, plain.width, plain.height).data;
+  const { view } = pottedLayout(layers);
+
+  let onHanger = 0;
+  let onBowl = 0;
+  for (let y = 0; y < plain.height; y++) {
+    for (let x = 0; x < plain.width; x++) {
+      const i = (y * plain.width + x) * 4;
+      if (b[i] >= a[i] - 2) continue; // not darkened
+      // Back to the basket photo's own pixels.
+      const sy = ((y - view.y) / view.scale - pot.y) / pot.scale + pot.crop.top;
+      if (sy < 500) onHanger++;
+      else onBowl++;
+    }
+  }
+  equal(onHanger, 0, "darkened hook/wire pixels");
+  if (onBowl < 200) throw new Error(`expected the bowl to be shaded, ${onBowl} pixels darkened`);
+});
+
+test("editor: DIM image from the arrangement is centered on the pot", () => {
+  const layers = pottedScene();
+  layers[1].x += 150; // leaves pushed right of the pot
+  const source = pottedSource(layers, { shadow: false });
+  const canvas = OUTPUT_TYPES.find((o) => o.id === "dim").render({ ...source, values: {} });
+  equal([canvas.width, canvas.height], [2200, 2200], "size");
+  const inset = Math.round(canvas.width * (SETTINGS.dim.plantMargin - 0.01));
+  const area = document.createElement("canvas");
+  area.width = area.height = canvas.width - 2 * inset;
+  area.getContext("2d").drawImage(canvas, -inset, -inset);
+  const found = analyzePlant(area, { ...SETTINGS.detection, backgroundMode: "white" });
+  near(inset + found.potCenterX, canvas.width / 2, canvas.width * 0.01, "pot x");
+});
+
+test("editor: file names use the base name with _SILO / _DIM", () => {
+  equal(`Fern${SETTINGS.potting.fileSuffix}.png`, "Fern_SILO.png");
+  equal(baseName("Fern_SILO.png", ALL_SUFFIXES), "Fern", "re-loading an editor PNG gives the plain name");
+});
+
+test("editor: PNG keeps full resolution, up to the size limit", () => {
+  const layers = pottedScene();
+  const atScale = pottedLayout(layers).size;
+  layers[1].scale /= 2; // plant drawn half size → PNG must double so it isn't shrunk
+  const plant = layers[1];
+  plant.x += boxWidth(layerBox(plant)) / 2; // keep it roughly centered
+  const doubled = pottedLayout(layers).size;
+  if (doubled < atScale * 1.5) throw new Error(`expected a bigger PNG, got ${atScale} → ${doubled}`);
+  equal(pottedLayout(layers, { maxSizePx: 1500 }).size, 1500, "capped");
+  equal(Number.isFinite(sceneBounds(layers).left), true);
 });
 
 // ---------------------------------------------------------------------------

@@ -20,6 +20,7 @@
   --font: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --logo-font: "Lexend Deca", var(--font);
   --speed: 150ms;
+  --target: 44px; /* minimum tap target (WCAG 2.1 AA profile, see .ux-profile.md) */
 }
 
 * { box-sizing: border-box; }
@@ -31,7 +32,8 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
-  transition: background-color var(--speed), color var(--speed);
+  line-height: 1.5;
+  transition: background-color var(--speed) ease-out, color var(--speed) ease-out;
 }
 
 button, input, label { font: inherit; }
@@ -41,7 +43,7 @@ button, input, label { font: inherit; }
 .app {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 28px 32px;
+  padding: 32px;
 }
 
 @media (max-width: 600px) {
@@ -57,24 +59,25 @@ button, input, label { font: inherit; }
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 16px;
-  margin-bottom: 28px;
+  margin-bottom: 32px;
 }
 
-.logo { line-height: 1; }
+.logo { line-height: 1.1; }
 
 .logo-top {
   display: block;
   font-family: var(--logo-font);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--sub);
-  margin-bottom: 2px;
+  margin-bottom: 4px;
 }
 
 .logo h1 {
   margin: 0;
   font-family: var(--logo-font);
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 600;
+  line-height: 1.1;
   letter-spacing: -0.5px;
   color: var(--text);
 }
@@ -83,7 +86,7 @@ button, input, label { font: inherit; }
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
+  gap: 4px;
   padding: 4px;
   background: var(--sub-alt);
   border: 1px solid var(--border);
@@ -94,8 +97,8 @@ button, input, label { font: inherit; }
   background: none;
   border-color: transparent;
   color: var(--sub);
-  padding: 6px 14px;
-  font-size: 13px;
+  padding: 0 16px;
+  font-size: 14px;
 }
 
 .tabs .tab:hover:not(:disabled) { background: none; color: var(--text); }
@@ -103,6 +106,27 @@ button, input, label { font: inherit; }
 
 .panel { display: none; }
 .panel.active { display: block; }
+
+/* Files dragged over a tab: the whole tab becomes the drop target (see src/ui/files.js). */
+.panel { position: relative; }
+.panel.drag-over::after {
+  content: "⤓  " attr(data-drop-label);
+  position: absolute;
+  inset: -8px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--main);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg) 82%, var(--main));
+  color: var(--main);
+  font-size: 16px;
+  pointer-events: none;
+}
+
+/* Status lines that report a problem. */
+.hint.error-text { color: var(--error); }
 
 /* ---------------------------------------------------------------------------
    Layout
@@ -114,15 +138,16 @@ button, input, label { font: inherit; }
 }
 
 @media (max-width: 900px) {
-  .columns { grid-template-columns: 1fr; gap: 28px; }
+  .columns { grid-template-columns: 1fr; gap: 32px; }
 }
 
 /* Sections are flat (no boxes), like Monkeytype's settings page. */
 .card { min-width: 0; }
 
 .card h2 {
-  margin: 0 0 14px;
-  font-size: 15px;
+  margin: 0 0 16px;
+  font-size: 16px;
+  line-height: 1.25;
   font-weight: 500;
   text-transform: lowercase;
   color: var(--text);
@@ -131,8 +156,9 @@ button, input, label { font: inherit; }
 .muted { color: var(--sub); font-weight: normal; }
 
 .hint {
+  max-width: 70ch;
   color: var(--sub);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.6;
 }
 
@@ -149,13 +175,16 @@ button, input, label { font: inherit; }
 .footer-right {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
 }
 
 .footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
   color: var(--sub);
   text-decoration: none;
-  transition: color var(--speed);
+  transition: color var(--speed) ease-out;
 }
 
 .footer a:hover { color: var(--text); }
@@ -164,14 +193,41 @@ button, input, label { font: inherit; }
    Controls
    --------------------------------------------------------------------------- */
 button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--target);
   border: 1px solid var(--border);
   text-transform: lowercase;
   background: var(--sub-alt);
   color: var(--text);
-  padding: 10px 16px;
+  padding: 8px 16px;
   border-radius: var(--radius);
   cursor: pointer;
-  transition: background-color var(--speed), color var(--speed);
+  transition: background-color var(--speed) ease-out, color var(--speed) ease-out;
+}
+
+/* Destructive confirm button (see src/ui/confirm.js). */
+button.danger {
+  background: var(--error);
+  border-color: var(--error);
+  color: var(--on-main);
+  font-weight: 500;
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+
+/* Square icon-only buttons (Lucide icons, src/ui/icons.js). */
+.icon { width: 20px; height: 20px; flex: none; }
+
+.icon-button {
+  width: var(--target);
+  padding: 0;
 }
 
 button:hover:not(:disabled) {
@@ -207,30 +263,31 @@ button:disabled {
 .link-button {
   background: none;
   border-color: transparent;
-  padding: 4px 0;
+  padding: 0;
   color: var(--sub);
 }
 
 .link-button:hover:not(:disabled) { background: none; color: var(--text); }
 
-.field { display: block; margin: 14px 0; }
+.field { display: block; margin: 16px 0; }
 
 .field-label {
   display: block;
   font-size: 12px;
   color: var(--sub);
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   text-transform: lowercase;
 }
 
 input[type="text"] {
+  min-height: var(--target);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--sub-alt);
   color: var(--text);
   caret-color: var(--main);
   outline: 2px solid transparent;
-  transition: outline-color var(--speed);
+  transition: outline-color var(--speed) ease-out;
 }
 
 input[type="text"]::placeholder { color: var(--sub); opacity: 0.75; }
@@ -238,7 +295,7 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
 
 .field input[type="text"] {
   width: 100%;
-  padding: 10px 12px;
+  padding: 8px 12px;
 }
 
 .field-grid {
@@ -250,11 +307,11 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
 .file-row {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
 }
 
 .file-name {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--sub);
   white-space: nowrap;
   overflow: hidden;
@@ -272,45 +329,49 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: var(--target);
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--sub-alt);
   color: var(--sub);
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   user-select: none;
-  transition: color var(--speed);
+  transition: color var(--speed) ease-out;
 }
 
 .check:has(input:checked) { color: var(--text); border-color: var(--main); }
-.check input { width: 14px; height: 14px; margin: 0; accent-color: var(--main); }
+.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--main); }
 
 /* Collapsed "Legacy Options" section holding the output checkboxes. */
-.legacy-options { margin: 14px 0 6px; }
+.legacy-options { margin: 16px 0 8px; }
 
 .legacy-options summary {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--target);
   cursor: pointer;
   user-select: none;
   font-size: 12px;
   color: var(--sub);
   list-style: none;
   text-transform: lowercase;
-  transition: color var(--speed);
+  transition: color var(--speed) ease-out;
 }
 
 .legacy-options summary::-webkit-details-marker { display: none; }
 .legacy-options summary::before { content: "▸ "; }
 .legacy-options[open] summary::before { content: "▾ "; }
 .legacy-options summary:hover { color: var(--text); }
-.legacy-options .checks { margin-top: 10px; }
+.legacy-options .checks { margin-top: 8px; }
 .legacy-summary { color: var(--accent); }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   margin-top: 16px;
 }
 
@@ -318,7 +379,7 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
 .choice-pills {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 2px;
+  gap: 4px;
   padding: 4px;
   background: var(--sub-alt);
   border: 1px solid var(--border);
@@ -326,8 +387,8 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
 }
 
 .choice-pills button {
-  min-width: 40px;
-  padding: 6px 12px;
+  min-width: var(--target);
+  padding: 0 12px;
   background: none;
   border-color: transparent;
   color: var(--sub);
@@ -342,10 +403,10 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
 }
 
 /* ---------------------------------------------------------------------------
-   Multi Image table
+   Images tab table (several images)
    --------------------------------------------------------------------------- */
 .table-wrap {
-  margin-top: 14px;
+  margin-top: 16px;
   max-height: 420px;
   overflow: auto;
   border: 1px solid var(--border);
@@ -356,7 +417,7 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
 .image-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .image-table th {
@@ -373,10 +434,11 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
   border-bottom: 1px solid var(--border);
 }
 
-.image-table td { padding: 5px 8px; }
+.image-table td { padding: 4px 8px; }
+.image-table tbody tr + tr td { border-top: 1px solid var(--border); }
 
 .image-table tr { cursor: pointer; }
-.image-table tbody tr { transition: background-color var(--speed); }
+.image-table tbody tr { transition: background-color var(--speed) ease-out; }
 .image-table tbody tr:hover { background: var(--row-hover); }
 .image-table tbody tr.selected { background: var(--main-weak); }
 .image-table tbody tr.selected .row-number { color: var(--main); }
@@ -392,12 +454,13 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
 
 .image-table input {
   width: 100%;
-  min-width: 70px;
-  padding: 6px 8px;
+  min-width: 72px;
+  padding: 4px 8px;
 }
 
 /* "=N" references: the resolved value shows at the right edge of the box. */
 .label-cell { position: relative; }
+span.label-cell { display: block; } /* the wrapper around single label boxes; table cells stay cells */
 
 .reference-result {
   position: absolute;
@@ -413,16 +476,17 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
   pointer-events: none;
 }
 
-.image-table input.is-reference {
+input.is-reference {
   padding-right: 45%;
   background: var(--accent-weak);
 }
 
-.image-table input.is-broken { outline-color: var(--error); border-color: var(--error); }
-.image-table input.is-broken + .reference-result { color: var(--error); font-weight: 500; }
+input.is-broken { outline-color: var(--error); border-color: var(--error); }
+input.is-broken + .reference-result { color: var(--error); font-weight: 500; }
 
 .remove-button {
-  padding: 4px 8px;
+  width: var(--target);
+  padding: 0;
   background: none;
   border-color: transparent;
   color: var(--sub);
@@ -433,17 +497,15 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
 .preview-nav {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 12px;
 }
-
-.preview-nav button { padding: 6px 14px; font-size: 18px; line-height: 1; }
 
 .preview-name {
   flex: 1;
   min-width: 0;
   text-align: center;
-  font-size: 13px;
+  font-size: 14px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -481,8 +543,22 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
   padding: 16px;
   text-align: center;
   color: var(--sub);
-  font-size: 13px;
+  font-size: 14px;
 }
+
+.file-name.error-text { color: var(--error); }
+.file-name.load-status { white-space: normal; } /* error messages can be a sentence long */
+
+/* Editor: "arrange / dim preview" switch above the picture. */
+.view-pills { margin-bottom: 8px; }
+
+/* Editor: "switch plant and pot" sits between the two image rows. */
+.switch-row { margin: -8px 0; }
+.switch-row .link-button { font-size: 14px; }
+
+/* Editor tab canvas: dragged with the mouse, so no text selection or touch scrolling. */
+.editor-canvas { touch-action: none; user-select: none; }
+.editor-canvas:focus-visible { outline: 2px solid var(--main); outline-offset: -2px; }
 
 .preview-frame.empty canvas { visibility: hidden; }
 .preview-frame.empty .preview-placeholder { display: flex; }
@@ -496,8 +572,8 @@ canvas {
 }
 
 .log {
-  margin: 14px 0 0;
-  padding: 12px 14px;
+  margin: 16px 0 0;
+  padding: 12px 16px;
   height: 260px;
   overflow: auto;
   border: 1px solid var(--border);
@@ -508,26 +584,26 @@ canvas {
   white-space: pre-wrap;
 }
 
-.notes { padding-left: 18px; color: var(--sub); }
-.notes li { margin-bottom: 14px; font-size: 13px; line-height: 1.6; }
+.notes { max-width: 70ch; padding-left: 20px; color: var(--sub); }
+.notes li { margin-bottom: 16px; font-size: 14px; line-height: 1.6; }
 .notes li::marker { color: var(--main); }
 
 code {
   background: var(--sub-alt);
   border: 1px solid var(--border);
-  padding: 1px 6px;
+  padding: 0 4px;
   border-radius: 4px;
   color: var(--text);
 }
 
 /* Fades in after 2s; main.js removes it as soon as the app starts. */
 .load-warning {
-  margin: 0 0 20px;
-  padding: 10px 14px;
+  margin: 0 0 24px;
+  padding: 12px 16px;
   border-radius: var(--radius);
   background: var(--sub-alt);
   color: var(--error);
-  font-size: 13px;
+  font-size: 14px;
   opacity: 0;
   animation: appear 0s 2s forwards;
 }
@@ -547,7 +623,7 @@ code {
   z-index: 10;
   min-width: 220px;
   margin: 0;
-  padding: 6px;
+  padding: 8px;
   list-style: none;
   background: var(--sub-alt);
   border: 1px solid var(--border);
@@ -562,12 +638,12 @@ code {
   justify-content: space-between;
   gap: 12px;
   width: 100%;
-  margin: 2px 0;
-  padding: 8px 10px;
+  margin: 4px 0;
+  padding: 8px 12px;
   background: var(--bg);
   border-color: var(--border);
   color: var(--main);
-  font-size: 13px;
+  font-size: 14px;
   text-align: left;
 }
 
@@ -577,9 +653,80 @@ code {
 .theme-dots { display: flex; gap: 4px; }
 
 .theme-dots span {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
+}
+
+/* ---------------------------------------------------------------------------
+   Tooltips for icon buttons: <button data-tip="Remove 1.png"> (shown on hover and keyboard focus)
+   --------------------------------------------------------------------------- */
+[data-tip] { position: relative; }
+
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 20;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 1.4;
+  text-transform: none;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--speed) ease-out;
+}
+
+[data-tip-side="left"]::after {
+  top: 50%;
+  bottom: auto;
+  left: auto;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+}
+
+/* Buttons at the edge of a row keep their tooltip on screen. */
+[data-tip-side="start"]::after { left: 0; transform: none; }
+[data-tip-side="end"]::after { left: auto; right: 0; transform: none; }
+
+[data-tip]:focus-visible::after { opacity: 1; }
+@media (hover: hover) {
+  [data-tip]:hover::after { opacity: 1; }
+}
+
+/* ---------------------------------------------------------------------------
+   Confirmation dialog (src/ui/confirm.js)
+   --------------------------------------------------------------------------- */
+.confirm-dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--sub-alt);
+  color: var(--text);
+}
+
+.confirm-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+
+.confirm-title { margin: 0 0 8px; font-size: 16px; font-weight: 500; line-height: 1.25; }
+.confirm-body { margin: 0; color: var(--sub); font-size: 14px; line-height: 1.6; }
+.confirm-dialog .actions { justify-content: flex-end; margin-top: 24px; }
+
+/* ---------------------------------------------------------------------------
+   Reduced motion: every change is instant.
+   --------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
 }
 
 [hidden] { display: none !important; }

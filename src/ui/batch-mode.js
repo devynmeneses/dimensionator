@@ -39,6 +39,13 @@ export function setupBatchMode() {
   });
 
   runButton.addEventListener("click", async () => {
+    // The button stays clickable, so say what's missing instead of doing nothing.
+    const missing = missingForRun();
+    if (missing) {
+      logBox.textContent = missing;
+      if (!files.length) folderButton.focus();
+      return;
+    }
     running = true;
     updateRunButton();
     logBox.textContent = "";
@@ -48,7 +55,8 @@ export function setupBatchMode() {
       downloadBlob(result.zipBlob, result.zipName);
       log(`Downloaded ${result.zipName}`);
     } catch (error) {
-      log(`ERROR: ${error.message ?? error}`);
+      console.error(error);
+      log(`The batch stopped: ${error.message ?? error}. Nothing was downloaded; check that file and run again.`);
     } finally {
       running = false;
       updateRunButton();
@@ -60,12 +68,21 @@ export function setupBatchMode() {
     logBox.scrollTop = logBox.scrollHeight;
   }
 
-  /** Enabled only when there's a folder, an output is checked, and a CSV exists if needed. */
+  /** Disabled only while running; an early click explains what's missing (see missingForRun). */
   function updateRunButton() {
+    runButton.disabled = running;
+  }
+
+  /** What still has to be chosen before a run, as a sentence, or "" when ready. */
+  function missingForRun() {
     const outputs = picker.selected();
     const needsCsv = outputs.some((output) => output.fields.length > 0);
-    const ready = files.length > 0 && outputs.length > 0 && (!needsCsv || files.some(isCsvFile));
-    runButton.disabled = running || !ready;
+    if (!files.length) return "Choose a folder of images to run the batch.";
+    if (!outputs.length) return "Tick at least one output under legacy options to run the batch.";
+    if (needsCsv && !files.some(isCsvFile)) {
+      return "Add a CSV to the folder for the DIM labels, or untick DIM to run without one.";
+    }
+    return "";
   }
 
   /** Fills in the required CSV column names in the help text. */

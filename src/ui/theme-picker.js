@@ -54,6 +54,14 @@ export function setupThemePicker() {
       button.focus();
     }
   });
+  // ↑ / ↓ move between themes while the list is open.
+  list.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const index = options.indexOf(document.activeElement);
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    options[(index + step + options.length) % options.length].focus();
+  });
 
   // If the saved theme no longer exists, this falls back to the default and saves that instead.
   const saved = currentThemeId();

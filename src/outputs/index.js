@@ -18,6 +18,7 @@
  * the LAST checked output in the list.
  */
 
+import { SETTINGS } from "../settings.js";
 import { siloOutput } from "./silo.js";
 import { webOutput } from "./web.js";
 import { dimOutput } from "./dim.js";
@@ -29,4 +30,6 @@ export const OUTPUT_TYPES = [siloOutput, webOutput, dimOutput];
 export const ALL_SUFFIXES = [
   ...OUTPUT_TYPES.map((output) => output.fileSuffix),
   ...PACK_SIZES.map(multipackSuffix), // multi-packs (see multipack.js)
+  ...PACK_SIZES.map((count) => `_${count}PACK`), // older multi-pack names, e.g. Fern_4PACK.jpg
+  SETTINGS.potting.fileSuffix, // editor (see potted.js)
 ];

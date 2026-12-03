@@ -1,5 +1,5 @@
 /**
- * Shared preview helpers used by the Single Image and Multi Image tabs.
+ * Shared preview helpers used by the Images, Multi-packs and Editor tabs.
  */
 
 /**

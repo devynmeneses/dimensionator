@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "skills": {
+    "checklist-design": {
+      "source": "Checklist-Design/skills",
+      "commit": "bfae71e507b1b7c03c12e0756402b60eb80f5d14",
+      "sourceType": "github",
+      "skillPath": "skills/checklist-design/SKILL.md",
+      "computedHash": "e035fced1c6a296e895ef5ffb77de9bf6c4a2cb6ce79876f088e20fa255961cb"
+    }
+  }
+}

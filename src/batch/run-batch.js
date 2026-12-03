@@ -14,6 +14,7 @@ import { baseName, exportZipName, fileStem, timestamp } from "../naming.js";
 import { makeZip } from "../download.js";
 import { prepareSource, renderToFile } from "../render.js";
 import { csvHasColumn, csvValue, parseCsv } from "./csv.js";
+import { resolveLabel } from "../references.js";
 
 /**
  * @param {object}   options
@@ -51,7 +52,7 @@ export async function runBatch({ files, outputs, log }) {
           log(`${prefix} SKIP ${output.label}: no CSV row for ${file.name}`);
           continue;
         }
-        const values = row ? readFieldValues(output, row) : {};
+        const values = row ? readFieldValues(output, row, (problem) => log(`${prefix} NOTE ${output.label}: ${problem}`)) : {};
         const result = await renderToFile(output, source, values);
         zipEntries.push({ path: `${folder}/${result.name}`, blob: result.blob });
       }
@@ -139,10 +140,18 @@ function matchKeys(name) {
   return [name, fileStem(name), baseName(name, ALL_SUFFIXES)].map((key) => key.trim().toLowerCase());
 }
 
-function readFieldValues(output, row) {
+/**
+ * A CSV row's labels for one output. "+X" / "-X" in a column adjusts the
+ * neighbouring column (e.g. PLANT WIDTH "-2" with PLANT HEIGHT 20"-22" → 18"-20").
+ */
+function readFieldValues(output, row, warn) {
+  const ids = output.fields.map((f) => f.id);
+  const typed = (_, id) => csvValue(row, output.fields.find((f) => f.id === id).csvColumn);
   const values = {};
   for (const field of output.fields) {
-    values[field.id] = csvValue(row, field.csvColumn);
+    const { value, error } = resolveLabel(typed, 1, 0, field.id, ids);
+    if (error) warn(`${field.label} "${typed(0, field.id)}": ${error}`);
+    values[field.id] = value;
   }
   return values;
 }

@@ -7,7 +7,8 @@
 import { SETTINGS } from "../settings.js";
 import { PACK_SIZES, multipackOutput } from "../outputs/multipack.js";
 import { downloadBlob } from "../download.js";
-import { prepareSource, renderToFile } from "../render.js";
+import { renderToFile } from "../render.js";
+import { enableFileDrop, loadImageFile } from "./files.js";
 import { createPreview } from "./preview.js";
 
 export function setupMultipackMode() {
@@ -46,23 +47,36 @@ export function setupMultipackMode() {
 
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files[0];
+    fileInput.value = ""; // so choosing the same file again still fires "change"
+    if (file) await loadFile(file);
+  });
+  enableFileDrop(document.getElementById("multipack"), "Drop a plant image", (files) => loadFile(files[0]));
+
+  async function loadFile(file) {
     source?.image.close();
     source = null;
-    fileName.textContent = file ? file.name : "No file selected";
+    fileName.textContent = `Loading ${file.name}…`;
+    fileName.classList.remove("error-text");
+    refresh();
 
-    if (file) {
-      try {
-        source = await prepareSource(file);
-      } catch (error) {
-        fileName.textContent = `Couldn't read ${file.name}`;
-        console.error(error);
-      }
+    try {
+      source = await loadImageFile(file);
+      fileName.textContent = file.name;
+    } catch (error) {
+      fileName.textContent = `${error.message}.`;
+      fileName.classList.add("error-text");
     }
     refresh();
-  });
+  }
 
   downloadButton.addEventListener("click", async () => {
-    if (!source) return;
+    // The button stays clickable, so say what's missing instead of doing nothing.
+    if (!source) {
+      fileName.textContent = "Choose a plant image first, or drop one on this tab.";
+      fileName.classList.add("error-text");
+      fileButton.focus();
+      return;
+    }
     downloadButton.disabled = true;
     try {
       const file = await renderToFile(multipackOutput(count), source);
@@ -74,7 +88,6 @@ export function setupMultipackMode() {
 
   function refresh() {
     countButtons.forEach((button, i) => button.setAttribute("aria-checked", String(PACK_SIZES[i] === count)));
-    downloadButton.disabled = !source;
 
     if (source) {
       preview.show(multipackOutput(count), source, {});
