@@ -61,10 +61,12 @@ export function setupImagesMode() {
   let lastMessage = ""; // the status message under the buttons
   let lastIsError = false;
   let shownLayout = "single";
+  // Help text shown when there's no status message. Commented out for now; empty means the
+  // status line only shows real messages (errors, "downloaded …").
   const hints = {
-    empty: `Add one image for a quick DIM, or several at once to type their labels in a table. ${IMAGE_FORMATS} files work, and you can drop them anywhere on this tab.`,
-    single: "Tip: Transparent PNGs give the most accurate plant edges. Add more images to label several at once.",
-    multi: el.status.textContent.trim().replace(/\s+/g, " "),
+    empty: "", // `Add one image for a quick DIM, or several at once to type their labels in a table. ${IMAGE_FORMATS} files work, and you can drop them anywhere on this tab.`
+    single: "", // "Tip: Transparent PNGs give the most accurate plant edges. Add more images to label several at once."
+    multi: "", // "Add as many images as you like. Click a row to preview it. Press Enter in a label box to jump to the same box on the next image. Type =1 in a box to copy row 1's label from the same column, or -2 / +2 to use the label next to it with 2 taken off / added."
   };
 
   const picker = createOutputPicker($("images-outputs"), () => {
@@ -198,7 +200,7 @@ export function setupImagesMode() {
     el.tableBody.replaceChildren(...items.map((item, index) => tableRow(item, index, columns)));
 
     el.tableWrap.hidden = items.length < 2;
-    el.count.textContent = single ? items[0].source.name : items.length ? `${items.length} images` : "No images yet";
+    el.count.textContent = single ? items[0].source.name : items.length ? `${items.length} images` : "no images yet";
     el.count.title = single ? items[0].source.name : "";
     el.addButton.textContent = items.length ? "Add more" : "Add images";
     el.downloadButton.textContent = items.length > 1 ? "Download ZIP" : "Download";
@@ -350,7 +352,7 @@ export function setupImagesMode() {
 
     el.previewName.textContent = item
       ? `${selectedIndex + 1} / ${items.length} · ${item.source.name}`
-      : "No image selected";
+      : "no image selected";
     el.previewName.title = item?.source.name ?? "";
     el.prevButton.disabled = selectedIndex <= 0;
     el.nextButton.disabled = selectedIndex < 0 || selectedIndex >= items.length - 1;

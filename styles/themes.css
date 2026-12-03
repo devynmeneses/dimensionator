@@ -13,41 +13,101 @@
  *  --sub      secondary text: labels, hints, inactive tabs
  *  --text     main text
  *  --main     the theme's signature color: active tab, main buttons, focus
- *  --accent   a second highlight: "=N" references, notes on legacy options
+ *  --accent   second palette color: first panel's top stripe, logo, code, "=N" references
+ *  --accent-2 third palette color: second panel's top stripe, field labels, table headers
  *  --error    problems: broken references, warnings, remove hover
  *  --on-main  text on top of --main
  *
  *  Contrast targets every theme meets (checked with the WCAG formula):
  *    --sub on --bg and --sub-alt ......... at least 4.5 : 1 (readable small text)
  *    --text on --bg and --sub-alt ........ at least 7 : 1
+ *    --accent and --accent-2 on --bg and --sub-alt ... at least 4.5 : 1
  *    --on-main on --main ................. at least 4.5 : 1
- *    --border on --bg .................... at least 2.2 : 1 (visible edges)
+ *    --border on --bg and on panels ...... at least 3 : 1 (WCAG edges of controls)
  * ============================================================================
  */
 
-/* Jungle — deep canopy greens with leaf-bright and mango accents. Also the default. */
+/* Lush forest — moss and mint on a deep pine floor. Also the default. */
 :root,
-[data-theme="jungle"] {
-  --bg: #0d1f15;
-  --sub-alt: #1f402c;
-  --border: #3f6d4b;
-  --sub: #9cc8a4;
-  --text: #e6f5de;
-  --main: #7ed957;
-  --accent: #f4b942;
-  --error: #ff7a5c;
-  --on-main: #0d1f15;
+[data-theme="lush-forest"] {
+  --bg: #14261a;
+  --sub-alt: #253d2c;
+  --border: #458457;
+  --sub: #8fc79e;
+  --text: #cfffdc;
+  --main: #68ba7f;
+  --accent: #e8d27a;
+  --accent-2: #cfffdc;
+  --error: #ff8a70;
+  --on-main: #14261a;
 }
 
-/* Cobalt — the app's original blue look, kept for comparison. */
-[data-theme="cobalt"] {
-  --bg: #070a12;
-  --sub-alt: #1e2c49;
-  --border: #3b4f7a;
-  --sub: #a3b3c7;
-  --text: #eef3fa;
-  --main: #3d8bff;
-  --accent: #7cb4ff;
-  --error: #f87171;
-  --on-main: #070a12;
+/* Spiced chai — a light theme: cream paper, cinnamon and toasted brown. */
+[data-theme="spiced-chai"] {
+  --bg: #fdfbd4;
+  --sub-alt: #f3e9bb;
+  --border: #a88354;
+  --sub: #825e34;
+  --text: #3a240f;
+  --main: #cc7629;
+  --accent: #8d5a2b;
+  --accent-2: #a0521c;
+  --error: #b3261e;
+  --on-main: #2a1608;
+}
+
+/* California beaches — sky blue and warm sand over a night-ocean slate. */
+[data-theme="california-beaches"] {
+  --bg: #0e1a22;
+  --sub-alt: #1d3040;
+  --border: #537180;
+  --sub: #a3bccb;
+  --text: #e8faff;
+  --main: #66c4ff;
+  --accent: #ffc067;
+  --accent-2: #66f4ff;
+  --error: #ff8a7a;
+  --on-main: #0e1a22;
+}
+
+/* Retro calm — seafoam and terracotta on a dusky violet night. */
+[data-theme="retro-calm"] {
+  --bg: #1b1726;
+  --sub-alt: #2c263d;
+  --border: #726490;
+  --sub: #bcaed6;
+  --text: #f2eefb;
+  --main: #81d8d0;
+  --accent: #d99e82;
+  --accent-2: #d7d982;
+  --error: #ff8a8a;
+  --on-main: #1b1726;
+}
+
+/* Cool revival — electric blue and neon green in deep teal water. */
+[data-theme="cool-revival"] {
+  --bg: #04161c;
+  --sub-alt: #0c2a33;
+  --border: #2b737d;
+  --sub: #9fdcc6;
+  --text: #e6ffff;
+  --main: #00aeff;
+  --accent: #00ff52;
+  --accent-2: #00ffff;
+  --error: #ff6b8a;
+  --on-main: #04161c;
+}
+
+/* Technicolor dream — magenta, cyan and acid lime on midnight blue. */
+[data-theme="technicolor-dream"] {
+  --bg: #0e0e45;
+  --sub-alt: #191970;
+  --border: #5066af;
+  --sub: #a6f5ff;
+  --text: #f8f8ff;
+  --main: #ff00ff;
+  --accent: #ccff00;
+  --accent-2: #00ffff;
+  --error: #ff8a3d;
+  --on-main: #0e0e45;
 }

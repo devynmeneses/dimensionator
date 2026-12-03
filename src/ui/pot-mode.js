@@ -73,6 +73,7 @@ export function setupPotMode() {
   // automatically (see guessPlantAndPot), and can be flipped with "switch".
   const bothInput = $("pot-both-input");
   $("pot-both-button").addEventListener("click", () => bothInput.click());
+  $("pot-replace-all").addEventListener("click", () => bothInput.click()); // same picker, shown once both are chosen
   bothInput.addEventListener("change", async () => {
     const files = [...bothInput.files];
     bothInput.value = "";
@@ -129,7 +130,7 @@ export function setupPotMode() {
     }
   }
 
-  /** The line next to "Choose plant + pot": loading progress, or what went wrong. */
+  /** The status line under the picker: loading progress, or what went wrong. */
   function say(message, { error = false } = {}) {
     const line = $("pot-load-error");
     line.textContent = message;
@@ -148,10 +149,14 @@ export function setupPotMode() {
     if (changes.plant && !nameTyped) nameInput.value = baseName(changes.plant.name, ALL_SUFFIXES);
     for (const role of ["plant", "pot"]) {
       $(`pot-${role}-field`).hidden = !sources.plant && !sources.pot;
-      $(`pot-${role}-name`).textContent = sources[role]?.name ?? "No file selected";
+      $(`pot-${role}-name`).textContent = sources[role]?.name ?? "no file selected";
       $(`pot-${role}-button`).textContent = sources[role] ? "Replace" : "Choose file";
     }
     $("pot-switch-row").hidden = !sources.plant && !sources.pot;
+    // Both chosen: the big picker goes away and "Replace all" takes its place in the footer.
+    const both = !!(sources.plant && sources.pot);
+    $("pot-both-field").hidden = both;
+    $("pot-replace-all").hidden = !both;
     $("pot-switch").disabled = !(sources.plant && sources.pot);
 
     if (!sources.plant || !sources.pot) {

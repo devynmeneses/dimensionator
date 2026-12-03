@@ -8,8 +8,12 @@
 
 /** Every theme. `id` must match a [data-theme="…"] block in styles/themes.css. */
 export const THEMES = [
-  { id: "jungle", name: "jungle" }, // first = default
-  { id: "cobalt", name: "cobalt (original)" },
+  { id: "lush-forest", name: "lush forest" }, // first = default
+  { id: "spiced-chai", name: "spiced chai" },
+  { id: "california-beaches", name: "california beaches" },
+  { id: "retro-calm", name: "retro calm" },
+  { id: "cool-revival", name: "cool revival" },
+  { id: "technicolor-dream", name: "technicolor dream" },
 ];
 
 const STORAGE_KEY = "dimensionator-theme";
@@ -29,7 +33,7 @@ export function setupThemePicker() {
     option.innerHTML = `<span></span><span class="theme-dots" aria-hidden="true">
       <span style="background: var(--main)"></span>
       <span style="background: var(--accent)"></span>
-      <span style="background: var(--text)"></span>
+      <span style="background: var(--accent-2)"></span>
     </span>`;
     option.firstElementChild.textContent = theme.name;
     option.addEventListener("click", () => {

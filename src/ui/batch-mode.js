@@ -33,7 +33,7 @@ export function setupBatchMode() {
       const folder = files[0].webkitRelativePath.split("/")[0] || "Folder";
       folderName.textContent = `${folder} (${files.length} files)`;
     } else {
-      folderName.textContent = "No folder selected";
+      folderName.textContent = "no folder selected";
     }
     updateRunButton();
   });

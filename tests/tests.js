@@ -682,7 +682,7 @@ function themeColors(id) {
   probe.dataset.theme = id;
   document.body.append(probe);
   const colors = {};
-  for (const name of ["bg", "sub-alt", "border", "sub", "text", "main", "accent", "on-main"]) {
+  for (const name of ["bg", "sub-alt", "border", "sub", "text", "main", "accent", "accent-2", "on-main"]) {
     probe.style.color = `var(--${name})`;
     colors[name] = getComputedStyle(probe).color;
   }
@@ -696,8 +696,8 @@ for (const theme of THEMES) {
     const checks = [
       ["sub", "bg", 4.5], ["sub", "sub-alt", 4.5],
       ["text", "bg", 7], ["text", "sub-alt", 7],
-      ["on-main", "main", 4.5], ["accent", "sub-alt", 4.5],
-      ["border", "bg", 2.2],
+      ["on-main", "main", 4.5], ["accent", "bg", 4.5], ["accent", "sub-alt", 4.5], ["accent-2", "bg", 4.5], ["accent-2", "sub-alt", 4.5],
+      ["border", "bg", 3],
     ];
     for (const [fg, bg, minimum] of checks) {
       const ratio = contrast(c[fg], c[bg]);
