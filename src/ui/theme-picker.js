@@ -8,12 +8,14 @@
 
 /** Every theme. `id` must match a [data-theme="…"] block in styles/themes.css. */
 export const THEMES = [
-  { id: "lush-forest", name: "lush forest" }, // first = default
+  { id: "tropical-rainforest", name: "tropical rainforest" }, // first = default
   { id: "spiced-chai", name: "spiced chai" },
-  { id: "california-beaches", name: "california beaches" },
   { id: "retro-calm", name: "retro calm" },
   { id: "cool-revival", name: "cool revival" },
   { id: "technicolor-dream", name: "technicolor dream" },
+  { id: "tropical-punch", name: "tropical punch" },
+  { id: "spiced-mocha", name: "spiced mocha" },
+  { id: "glowing-horizon", name: "glowing horizon" },
 ];
 
 const STORAGE_KEY = "dimensionator-theme";

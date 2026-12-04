@@ -106,7 +106,7 @@ input::placeholder { text-transform: lowercase; }
   padding: 4px;
   background: var(--sub-alt);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: calc(var(--radius) + 4px); /* tab radius + padding, so the corners run parallel */
 }
 
 .tabs .tab {

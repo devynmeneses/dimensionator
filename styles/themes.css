@@ -27,19 +27,19 @@
  * ============================================================================
  */
 
-/* Lush forest — moss and mint on a deep pine floor. Also the default. */
+/* Tropical rainforest — mint, lime and olive on a deep jungle floor. Also the default. */
 :root,
-[data-theme="lush-forest"] {
-  --bg: #14261a;
-  --sub-alt: #253d2c;
-  --border: #458457;
-  --sub: #8fc79e;
-  --text: #cfffdc;
-  --main: #68ba7f;
-  --accent: #e8d27a;
-  --accent-2: #cfffdc;
+[data-theme="tropical-rainforest"] {
+  --bg: #0e1d11;
+  --sub-alt: #1b321f;
+  --border: #4f7942;
+  --sub: #a3c9a9;
+  --text: #eaffec;
+  --main: #50c878;
+  --accent: #8cc54a;
+  --accent-2: #b8c585;
   --error: #ff8a70;
-  --on-main: #14261a;
+  --on-main: #0e1d11;
 }
 
 /* Spiced chai — a light theme: cream paper, cinnamon and toasted brown. */
@@ -54,20 +54,6 @@
   --accent-2: #a0521c;
   --error: #b3261e;
   --on-main: #2a1608;
-}
-
-/* California beaches — sky blue and warm sand over a night-ocean slate. */
-[data-theme="california-beaches"] {
-  --bg: #0e1a22;
-  --sub-alt: #1d3040;
-  --border: #537180;
-  --sub: #a3bccb;
-  --text: #e8faff;
-  --main: #66c4ff;
-  --accent: #ffc067;
-  --accent-2: #66f4ff;
-  --error: #ff8a7a;
-  --on-main: #0e1a22;
 }
 
 /* Retro calm — seafoam and terracotta on a dusky violet night. */
@@ -110,4 +96,44 @@
   --accent-2: #00ffff;
   --error: #ff8a3d;
   --on-main: #0e0e45;
+}
+
+[data-theme="tropical-punch"] {
+  --bg: #0b2a2a;
+  --sub-alt: #134241;
+  --border: #3a8e8b;
+  --sub: #9fd8d2;
+  --text: #fff4ee;
+  --main: #ff8243;
+  --accent: #fce883;
+  --accent-2: #ffc0cb;
+  --error: #ff8577;
+  --on-main: #0b2a2a;
+}
+
+[data-theme="spiced-mocha"] {
+  --bg: #22130a;
+  --sub-alt: #3a2516;
+  --border: #8a6548;
+  --sub: #cfb69a;
+  --text: #fffbea;
+  --main: #d47e30;
+  --accent: #d9ae86;
+  --accent-2: #f5f5dc;
+  --error: #ff8a70;
+  --on-main: #22130a;
+}
+
+/* Glowing horizon — sunset amber, cyan and tangerine over a cobalt night. */
+[data-theme="glowing-horizon"] {
+  --bg: #0b1230;
+  --sub-alt: #17234f;
+  --border: #4272ff;
+  --sub: #a9bdf5;
+  --text: #f0f5ff;
+  --main: #ffb343;
+  --accent: #42eaff;
+  --accent-2: #ff7e42;
+  --error: #ff7a9a;
+  --on-main: #0b1230;
 }
