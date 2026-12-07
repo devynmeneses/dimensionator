@@ -8,6 +8,7 @@
  *   click        select the plant or the pot
  *   drag         move it
  *   drag corner  resize it (the opposite corner stays put)
+ *   drag edge    resize it evenly (the middle of the opposite edge stays put)
  *   scroll       resize it around the mouse
  *   arrow keys   nudge it (hold Shift for bigger steps); + / - resize it
  */
@@ -35,7 +36,7 @@ import { createPreview, debounce } from "./preview.js";
 
 const EDITOR_SIZE = 1000; // editor canvas pixels (it's scaled to fit on screen)
 const EDITOR_MARGIN = 0.16; // room around the arrangement when it's reset
-const HANDLE = 16; // corner handle size, editor pixels
+const HANDLE = 16; // resize handle size, editor pixels
 
 export function setupPotMode() {
   const $ = (id) => document.getElementById(id);
@@ -264,9 +265,9 @@ export function setupPotMode() {
     ctx.strokeStyle = accent;
     ctx.strokeRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
     ctx.fillStyle = "#ffffff";
-    for (const corner of corners(box)) {
-      ctx.fillRect(corner.x - HANDLE / 2, corner.y - HANDLE / 2, HANDLE, HANDLE);
-      ctx.strokeRect(corner.x - HANDLE / 2, corner.y - HANDLE / 2, HANDLE, HANDLE);
+    for (const handle of handles(box)) {
+      ctx.fillRect(handle.x - HANDLE / 2, handle.y - HANDLE / 2, HANDLE, HANDLE);
+      ctx.strokeRect(handle.x - HANDLE / 2, handle.y - HANDLE / 2, HANDLE, HANDLE);
     }
     ctx.restore();
   }
@@ -282,15 +283,33 @@ export function setupPotMode() {
     };
   }
 
-  /** Corners of a box, each with the opposite corner (which stays put while resizing). */
-  function corners(box) {
+  /**
+   * Resize handles of a box: the corners and the middle of each edge. Each has
+   * an anchor (ox, oy) that stays put while resizing, and the axis the drag is
+   * measured along. Every handle scales evenly; an edge handle just reads only
+   * the distance across from its opposite edge.
+   */
+  function handles(box) {
     const { left: l, top: t, right: r, bottom: b } = box;
+    const cx = (l + r) / 2;
+    const cy = (t + b) / 2;
     return [
-      { x: l, y: t, ox: r, oy: b, cursor: "nwse-resize" },
-      { x: r, y: t, ox: l, oy: b, cursor: "nesw-resize" },
-      { x: l, y: b, ox: r, oy: t, cursor: "nesw-resize" },
-      { x: r, y: b, ox: l, oy: t, cursor: "nwse-resize" },
+      { x: l, y: t, ox: r, oy: b, axis: "xy", cursor: "nwse-resize" },
+      { x: r, y: t, ox: l, oy: b, axis: "xy", cursor: "nesw-resize" },
+      { x: l, y: b, ox: r, oy: t, axis: "xy", cursor: "nesw-resize" },
+      { x: r, y: b, ox: l, oy: t, axis: "xy", cursor: "nwse-resize" },
+      { x: cx, y: t, ox: cx, oy: b, axis: "y", cursor: "ns-resize" },
+      { x: cx, y: b, ox: cx, oy: t, axis: "y", cursor: "ns-resize" },
+      { x: l, y: cy, ox: r, oy: cy, axis: "x", cursor: "ew-resize" },
+      { x: r, y: cy, ox: l, oy: cy, axis: "x", cursor: "ew-resize" },
     ];
+  }
+
+  /** How far `p` is from a handle's anchor, along the handle's axis. */
+  function reach(handle, p) {
+    if (handle.axis === "x") return Math.abs(p.x - handle.ox);
+    if (handle.axis === "y") return Math.abs(p.y - handle.oy);
+    return Math.hypot(p.x - handle.ox, p.y - handle.oy);
   }
 
   /** Pointer position in editor canvas pixels. */
@@ -304,9 +323,9 @@ export function setupPotMode() {
 
   const toScene = (p) => ({ x: (p.x - view.x) / view.scale, y: (p.y - view.y) / view.scale });
 
-  function cornerAt(point) {
+  function handleAt(point) {
     if (!selected) return null;
-    return corners(toEditorBox(layerBox(selected))).find(
+    return handles(toEditorBox(layerBox(selected))).find(
       (c) => Math.abs(point.x - c.x) <= HANDLE && Math.abs(point.y - c.y) <= HANDLE,
     );
   }
@@ -317,9 +336,9 @@ export function setupPotMode() {
     const point = editorPoint(event);
     const start = { point, layer: null, x: 0, y: 0, scale: 1 };
 
-    const corner = cornerAt(point);
-    if (corner) {
-      start.corner = corner;
+    const handle = handleAt(point);
+    if (handle) {
+      start.handle = handle;
     } else {
       selected = hitTest(layers, toScene(point));
       if (!selected) {
@@ -342,12 +361,9 @@ export function setupPotMode() {
     const layer = drag.layer;
     Object.assign(layer, { x: drag.x, y: drag.y, scale: drag.scale });
 
-    if (drag.corner) {
-      const { ox, oy } = drag.corner;
-      const factor = Math.max(
-        0.02,
-        Math.hypot(point.x - ox, point.y - oy) / Math.hypot(drag.point.x - ox, drag.point.y - oy),
-      );
+    if (drag.handle) {
+      const { ox, oy } = drag.handle;
+      const factor = Math.max(0.02, reach(drag.handle, point) / reach(drag.handle, drag.point));
       const anchor = toScene({ x: ox, y: oy });
       scaleLayerAround(layer, factor, anchor.x, anchor.y);
     } else {
@@ -363,8 +379,8 @@ export function setupPotMode() {
 
   function updateCursor(point) {
     if (!layers.length) return (canvas.style.cursor = "");
-    const corner = cornerAt(point);
-    canvas.style.cursor = corner ? corner.cursor : hitTest(layers, toScene(point)) ? "move" : "default";
+    const handle = handleAt(point);
+    canvas.style.cursor = handle ? handle.cursor : hitTest(layers, toScene(point)) ? "move" : "default";
   }
 
   canvas.addEventListener(
