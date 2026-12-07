@@ -253,6 +253,11 @@ input::placeholder { text-transform: lowercase; }
 }
 .hint:empty { display: none; } /* status line with nothing to say */
 
+/* Status line with a dismiss (×) button beside error messages. */
+.status-row { display: flex; align-items: flex-start; gap: 8px; }
+.status-row .hint { flex: 1 1 auto; min-width: 0; }
+.status-row .remove-button { flex: none; margin-top: 4px; }
+
 .footer {
   display: flex;
   align-items: center;
@@ -505,6 +510,29 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
   border-radius: var(--radius);
   background: var(--well);
 }
+
+/* Scrollbars follow the theme: a rounded thumb on a clear track, set in from the edges so it
+   sits inside rounded boxes like the table. (Chrome/Safari use the ::-webkit- parts; setting
+   scrollbar-color there would turn them off, so it's only used where they're missing.) */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover { background-color: var(--sub); }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-color: var(--border) transparent; scrollbar-width: thin; }
+}
+
+/* Legacy options under the table once there are several images. */
+/* Kept tight so this card doesn't stretch the preview beside it: the summary's 44px tap
+   target already gives the text about 16px of room above and below. */
+.table-wrap + #images-outputs { margin: 0 0 4px; }
+.table-wrap + #images-outputs .legacy-options { margin: 0; }
 
 .image-table {
   width: 100%;

@@ -57,8 +57,9 @@
         <div class="card">
           <h2>Images</h2>
 
-          <!-- Drop area: grows to fill the card; files can also be dropped anywhere on the tab -->
-          <div class="field dropzone">
+          <!-- Drop area: grows to fill the card; files can also be dropped anywhere on the tab.
+               Hidden once there are several images (the "Add more" button by Download takes over). -->
+          <div class="field dropzone" id="images-dropzone">
             <span class="field-label">Plant Images</span>
             <div class="file-row">
               <button type="button" id="images-add-button">Add images</button>
@@ -82,15 +83,20 @@
 
           <div class="actions card-footer">
             <button id="images-download" class="primary">Download</button>
+            <!-- Enabled once there are several images and the drop area is hidden -->
+            <button type="button" id="images-add-more" disabled>Add more</button>
             <button id="images-clear" disabled>Remove all</button>
           </div>
 
           <!-- Status line: shows errors and "downloaded" messages from src/ui/images-mode.js. Help text is commented out. -->
-          <p id="images-status" class="hint"><!--
+          <div class="status-row">
+          <p id="images-status" class="hint" role="status"><!--
             Add as many images as you like. Click a row to preview it. Press Enter in a label box to
             jump to the same box on the next image. Type <code>=1</code> in a box to copy row 1's label
             from the same column, or <code>-2</code> / <code>+2</code> to use the label next to it with 2 taken off / added.
           --></p>
+            <button type="button" id="images-status-dismiss" class="remove-button" aria-label="Dismiss message" data-tip="Dismiss" data-tip-side="left" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+          </div>
         </div>
 
         <div class="card">

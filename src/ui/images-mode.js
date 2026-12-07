@@ -35,6 +35,10 @@ export function setupImagesMode() {
   const el = {
     panel: $("images"),
     addButton: $("images-add-button"),
+    addMoreButton: $("images-add-more"),
+    dropzone: $("images-dropzone"),
+    statusDismiss: $("images-status-dismiss"),
+    outputs: $("images-outputs"),
     fileInput: $("images-file-input"),
     count: $("images-count"),
     singleFields: $("images-single-fields"),
@@ -69,7 +73,7 @@ export function setupImagesMode() {
     multi: "", // "Add as many images as you like. Click a row to preview it. Press Enter in a label box to jump to the same box on the next image. Type =1 in a box to copy row 1's label from the same column, or -2 / +2 to use the label next to it with 2 taken off / added."
   };
 
-  const picker = createOutputPicker($("images-outputs"), () => {
+  const picker = createOutputPicker(el.outputs, () => {
     renderTable();
     refreshPreview();
   });
@@ -81,6 +85,11 @@ export function setupImagesMode() {
   // ---------------------------------------------------------------------------
 
   el.addButton.addEventListener("click", () => el.fileInput.click());
+  el.addMoreButton.addEventListener("click", () => el.fileInput.click());
+  el.statusDismiss.addEventListener("click", () => {
+    setStatus("");
+    el.downloadButton.focus(); // the dismiss button is gone; keep focus in the card
+  });
 
   el.fileInput.addEventListener("change", async () => {
     const files = Array.from(el.fileInput.files);
@@ -199,7 +208,13 @@ export function setupImagesMode() {
     );
     el.tableBody.replaceChildren(...items.map((item, index) => tableRow(item, index, columns)));
 
-    el.tableWrap.hidden = items.length < 2;
+    // Several images: the table takes the drop area's place ("Add more" sits by Download),
+    // with the legacy options under it. Moving the options keeps whether they're open.
+    const multi = items.length > 1;
+    el.tableWrap.hidden = !multi;
+    el.dropzone.hidden = multi;
+    if (multi && el.outputs.previousElementSibling !== el.tableWrap) el.tableWrap.after(el.outputs);
+    if (!multi && el.outputs.nextElementSibling !== el.singleFields) el.singleFields.before(el.outputs);
     el.count.textContent = single ? items[0].source.name : items.length ? `${items.length} images` : "no images yet";
     el.count.title = single ? items[0].source.name : "";
     el.addButton.textContent = items.length ? "Add more" : "Add images";
@@ -475,6 +490,7 @@ export function setupImagesMode() {
     el.downloadButton.disabled = busy; // otherwise clickable: an empty click explains what's missing
     el.clearButton.disabled = busy || items.length === 0;
     el.addButton.disabled = busy;
+    el.addMoreButton.disabled = busy || items.length < 2; // the drop area handles 0–1 images
   }
 
   /** Shows a message under the buttons, or the usage hint when there's nothing to say. */
@@ -482,6 +498,7 @@ export function setupImagesMode() {
     lastMessage = message;
     lastIsError = error && !!message;
     el.status.classList.toggle("error-text", lastIsError);
+    el.statusDismiss.hidden = !lastIsError;
     el.status.textContent = message || (items.length === 1 ? hints.single : items.length ? hints.multi : hints.empty);
   }
 }
