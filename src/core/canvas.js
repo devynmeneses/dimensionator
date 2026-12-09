@@ -33,13 +33,14 @@ export function readPixels(image) {
 }
 
 /**
- * Makes background pixels transparent: wherever `mask` is 0, alpha becomes 0.
+ * Applies a cutout alpha (one byte per pixel, 0–255) on top of the image's
+ * own: 0 makes a pixel transparent, 255 leaves it as it was.
  * Changes `imageData` in place and returns it as an ImageBitmap, ready to draw.
  */
-export async function cutOut(imageData, mask) {
+export async function cutOut(imageData, alpha) {
   const { data } = imageData;
-  for (let p = 0, i = 3; p < mask.length; p++, i += 4) {
-    if (!mask[p]) data[i] = 0;
+  for (let p = 0, i = 3; p < alpha.length; p++, i += 4) {
+    if (alpha[p] < data[i]) data[i] = alpha[p];
   }
   return createImageBitmap(imageData);
 }

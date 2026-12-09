@@ -10,7 +10,7 @@ import { baseName, outputFileName } from "../src/naming.js";
 import { parseCsv, csvValue, csvHasColumn } from "../src/batch/csv.js";
 import { analyzePlant } from "../src/core/analyze-plant.js";
 import { placePlant } from "../src/core/place-plant.js";
-import { boxWidth, boxHeight } from "../src/core/box.js";
+import { boxWidth, boxHeight, fullBox, insetBox } from "../src/core/box.js";
 import { adjustLabel, parseAdjustment, parseReference, resolveCell, resolveLabel, updateAfterRowRemoved } from "../src/references.js";
 import { PACK_SIZES, multipackOutput, slotPositions } from "../src/outputs/multipack.js";
 import { prepareSource } from "../src/render.js";
@@ -402,6 +402,69 @@ test("borders: outputs show no grey box from an off-white border", () => {
     if (share > 0.001) throw new Error(`${output.label}: ${(share * 100).toFixed(2)}% of pixels are border grey`);
   }
 });
+
+// A soft shadow under the pot, fading into a light grey backdrop (no transparency).
+async function shadowSource(backdrop) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1600;
+  canvas.height = 1800;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = backdrop;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.translate(800, 1300);
+  ctx.scale(1, 0.25);
+  const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, 360);
+  shadow.addColorStop(0, "rgba(0,0,0,0.35)");
+  shadow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = shadow;
+  ctx.fillRect(-400, -400, 800, 800);
+  ctx.restore();
+  ctx.drawImage(makePlant({ potX: 600 }), 200, 0);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  return prepareSource(new File([blob], "Shadow.png", { type: "image/png" }));
+}
+
+/** The biggest brightness jump between neighbouring pixels along a line of output pixels. */
+function biggestStep(canvas, points) {
+  const ctx = canvas.getContext("2d");
+  let previous = null;
+  let biggest = 0;
+  for (const [x, y] of points) {
+    const value = ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data[0];
+    if (previous !== null) biggest = Math.max(biggest, Math.abs(value - previous));
+    previous = value;
+  }
+  return biggest;
+}
+
+for (const backdrop of ["#ffffff", "#ebebeb"]) {
+  const source = await shadowSource(backdrop);
+  test(`shadows: the shadow under the pot fades out smoothly on ${backdrop}`, () => {
+    const dim = OUTPUT_TYPES.find((o) => o.id === "dim");
+    const canvas = dim.render({ image: source.image, analysis: source.analysis, values: {} });
+    const size = SETTINGS.dim.sizePx;
+    const { scale, x, y } = placePlant({
+      analysis: source.analysis,
+      frame: insetBox(fullBox(size, size), size * SETTINGS.dim.plantMargin),
+      anchor: { x: size / 2, y: size / 2 },
+      centerOn: SETTINGS.dim.centerOn,
+      maxShrinkToCenterPot: SETTINGS.layout.maxShrinkToCenterPot,
+    });
+    // In the source, the pot's base ends at x = 950 and y = 1300, and the
+    // shadow reaches 360px sideways and 90px down from (800, 1300).
+    const out = (sx, sy) => [x + sx * scale, y + sy * scale];
+    const sideways = [];
+    for (let sx = 960; sx <= 1200; sx += 0.5 / scale) sideways.push(out(sx, 1300));
+    const down = [];
+    for (let sy = 1301; sy <= 1420; sy += 0.5 / scale) down.push(out(800, sy));
+
+    for (const [name, points] of [["sideways", sideways], ["downward", down]]) {
+      const step = biggestStep(canvas, points);
+      if (step > 6) throw new Error(`${name}: brightness jumps by ${step} between neighbouring pixels`);
+    }
+  });
+}
 
 // ---------------------------------------------------------------------------
 //  Multi-packs

@@ -9,8 +9,12 @@
  *     width, height,   // size of the source image (px)
  *     bounds,          // Box tightly around the plant pixels (see box.js)
  *     potCenterX,      // x position of the pot's center (px)
- *     mask,            // 1 byte per pixel: 1 = plant, 0 = background. Used by
- *                      // render.js to cut the plant out; dropped after that.
+ *     mask,            // 1 byte per pixel: 1 = plant, 0 = background
+ *     alpha,           // 1 byte per pixel, 0–255: how see-through each pixel
+ *                      // should be in the cutout. Like `mask`, but the faint
+ *                      // edges of the plant and of the shadow under its pot
+ *                      // fade out instead of being cut off. render.js uses it
+ *                      // to cut the plant out; both are dropped after that.
  *   }
  *
  * Steps: decide which pixels are plant (using transparency, or the
@@ -30,13 +34,15 @@ export function analyzePlant(image, detectionSettings) {
 export function analyzePixels(imageData, detectionSettings) {
   const { width, height } = imageData;
 
-  const mask = buildPlantMask(imageData, detectionSettings);
-  removeStrayPieces(mask, width, height, detectionSettings.minPieceSize);
+  const { mask, softAlpha } = buildPlantMask(imageData, detectionSettings);
+  const detected = mask.slice(); // before specks and frame lines are removed
+  const grid = removeStrayPieces(mask, width, height, detectionSettings.minPieceSize);
   const bounds = findBounds(mask, width, height) ?? fullBox(width, height);
   const potCenterX =
     findPotCenterX(imageData, mask, bounds, detectionSettings.pot) ?? boxCenter(bounds).x;
+  const alpha = buildCutoutAlpha({ mask, detected, softAlpha, grid, bounds, width, height }, detectionSettings.softEdge);
 
-  return { width, height, bounds, potCenterX, mask };
+  return { width, height, bounds, potCenterX, mask, alpha };
 }
 
 // ---------------------------------------------------------------------------
@@ -44,38 +50,74 @@ export function analyzePixels(imageData, detectionSettings) {
 // ---------------------------------------------------------------------------
 
 /**
- * Returns a mask with one byte per pixel: 1 = plant, 0 = background.
+ * Returns { mask, softAlpha }, each one byte per pixel.
  *
- * Transparent images: anything not (nearly) transparent is plant.
- * Other images: near-white is always background, and so is anything close to
- * the background color read from the image's edges. That covers off-white or
- * light grey borders, including a white-background photo sitting on one.
+ *   mask: 1 = plant, 0 = background.
+ *     Transparent images: anything not (nearly) transparent is plant.
+ *     Other images: near-white is always background, and so is anything close
+ *     to the background color read from the image's edges. That covers
+ *     off-white or light grey borders, including a white-background photo
+ *     sitting on one.
+ *
+ *   softAlpha: for background pixels only, how visible (0–255) the pixel may
+ *     stay in the cutout if it's next to the plant. A pot's shadow fades
+ *     gradually into the background, so a hard plant/background cut leaves it
+ *     with a sharp, trimmed-looking edge. Instead, a background pixel that is
+ *     only a little different from the background is made partly see-through,
+ *     in proportion to that difference. Transparent images keep their own alpha.
  */
 function buildPlantMask(imageData, settings) {
   const { data, width, height } = imageData;
   const mask = new Uint8Array(width * height);
+  const softAlpha = new Uint8Array(width * height);
 
   if (shouldUseAlpha(data, settings.backgroundMode)) {
     for (let i = 3, p = 0; p < mask.length; i += 4, p++) {
       mask[p] = data[i] > settings.alphaThreshold ? 1 : 0;
+      softAlpha[p] = data[i];
     }
-    return mask;
+    return { mask, softAlpha };
   }
 
   const background = settings.detectBackgroundFromEdges ? detectBackgroundColor(imageData, settings) : null;
 
   const { whiteThreshold: white, backgroundTolerance: tolerance } = settings;
+  const floor = settings.softEdge.noise;
+  const whiteRange = 255 - white;
   for (let i = 0, p = 0; p < mask.length; i += 4, p++) {
-    const isNearWhite = data[i] >= white && data[i + 1] >= white && data[i + 2] >= white;
-    const isEdgeColor =
-      background !== null &&
-      Math.abs(data[i] - background.r) <= tolerance &&
-      Math.abs(data[i + 1] - background.g) <= tolerance &&
-      Math.abs(data[i + 2] - background.b) <= tolerance;
-    mask[p] = isNearWhite || isEdgeColor ? 0 : 1;
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+
+    // How far the pixel is from white, and from the background color.
+    const fromWhite = 255 - Math.min(r, g, b);
+    const fromEdge = background === null
+      ? Infinity
+      : Math.max(Math.abs(r - background.r), Math.abs(g - background.g), Math.abs(b - background.b));
+
+    const isNearWhite = fromWhite <= whiteRange;
+    const isEdgeColor = fromEdge <= tolerance;
+    if (!isNearWhite && !isEdgeColor) {
+      mask[p] = 1;
+      continue;
+    }
+
+    // Fades from 0 (at the noise floor) to nearly 1 at the cutoff, so it
+    // joins the fully visible plant pixels just past it without a step.
+    const visible = Math.min(
+      isNearWhite ? fade(fromWhite, floor, whiteRange + 1) : 1,
+      isEdgeColor ? fade(fromEdge, floor, tolerance + 1) : 1,
+    );
+    softAlpha[p] = Math.round(visible * 255);
   }
 
-  return mask;
+  return { mask, softAlpha };
+}
+
+/** 0 at or below `from`, 1 at or above `to`, a straight line in between. */
+function fade(value, from, to) {
+  if (to <= from) return value >= to ? 1 : 0;
+  return Math.min(1, Math.max(0, (value - from) / (to - from)));
 }
 
 /**
@@ -152,6 +194,9 @@ function hasTransparency(data) {
  *
  * To stay fast on big photos, pieces are found on a coarse grid (about 1000
  * cells across the long side): a cell is "plant" if any pixel in it is.
+ *
+ * Returns that grid, marking the cells of the pieces that were kept, as
+ * { cell, gridW, gridH, kept } (kept: 1 byte per cell).
  */
 function removeStrayPieces(mask, width, height, minPieceSize) {
   const cell = Math.max(1, Math.ceil(Math.max(width, height) / 1000));
@@ -204,7 +249,7 @@ function removeStrayPieces(mask, width, height, minPieceSize) {
       }
     }
   }
-  if (pieces.length <= 2) return; // nothing, or a single piece: nothing to remove
+  if (pieces.length <= 2) return { cell, gridW, gridH, kept: grid }; // nothing, or a single piece: nothing to remove
 
   // 3. Decide which pieces to keep.
   const biggest = pieces.slice(1).reduce((a, b) => (b.cells > a.cells ? b : a));
@@ -227,6 +272,66 @@ function removeStrayPieces(mask, width, height, minPieceSize) {
       if (mask[row + x] && !keep[labels[gridRow + Math.floor(x / cell)]]) mask[row + x] = 0;
     }
   }
+
+  const kept = new Uint8Array(grid.length);
+  for (let c = 0; c < grid.length; c++) kept[c] = keep[labels[c]] ? 1 : 0;
+  return { cell, gridW, gridH, kept };
+}
+
+// ---------------------------------------------------------------------------
+//  Step 1c: the cutout's transparency
+// ---------------------------------------------------------------------------
+
+/**
+ * Plant pixels are fully visible. Background pixels close to the plant (within
+ * `reach` of the plant's larger side) keep their soft alpha, so shadows and
+ * edges fade out smoothly. Everything else is fully transparent: the rest of
+ * the background, and the specks and frame lines removed above.
+ */
+function buildCutoutAlpha({ mask, detected, softAlpha, grid, bounds, width, height }, softEdgeSettings) {
+  const alpha = new Uint8Array(width * height);
+  const { cell, gridW, gridH } = grid;
+  const reachCells = Math.ceil((Math.max(boxWidth(bounds), boxHeight(bounds)) * softEdgeSettings.reach) / cell);
+  const near = growCells(grid.kept, gridW, gridH, reachCells);
+
+  for (let y = 0; y < height; y++) {
+    const gridRow = Math.floor(y / cell) * gridW;
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      const p = row + x;
+      if (mask[p]) alpha[p] = 255;
+      else if (!detected[p] && near[gridRow + Math.floor(x / cell)]) alpha[p] = softAlpha[p];
+    }
+  }
+  return alpha;
+}
+
+/** Marks every cell within `radius` cells (a square) of a marked cell. */
+function growCells(cells, gridW, gridH, radius) {
+  if (radius <= 0) return cells;
+  // Rows first, then columns, each with a running count of marked cells.
+  const rows = new Uint8Array(cells.length);
+  for (let y = 0; y < gridH; y++) {
+    const row = y * gridW;
+    let count = 0;
+    for (let x = 0; x < Math.min(radius, gridW); x++) count += cells[row + x];
+    for (let x = 0; x < gridW; x++) {
+      if (x + radius < gridW) count += cells[row + x + radius];
+      if (x - radius - 1 >= 0) count -= cells[row + x - radius - 1];
+      rows[row + x] = count > 0 ? 1 : 0;
+    }
+  }
+  const out = new Uint8Array(cells.length);
+  for (let x = 0; x < gridW; x++) {
+    let count = 0;
+    for (let y = 0; y < Math.min(radius, gridH); y++) count += rows[y * gridW + x];
+    for (let y = 0; y < gridH; y++) {
+      if (y + radius < gridH) count += rows[(y + radius) * gridW + x];
+      if (y - radius - 1 >= 0) count -= rows[(y - radius - 1) * gridW + x];
+      out[y * gridW + x] = count > 0 ? 1 : 0;
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

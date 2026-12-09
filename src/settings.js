@@ -46,6 +46,18 @@ export const SETTINGS = {
     // detached flowers or leaves are much bigger, so they stay.
     minPieceSize: 0.002,
 
+    // Soft edges. A pot's shadow fades gradually into the background, so
+    // instead of cutting it off sharply, background pixels next to the plant
+    // that are slightly darker than the background stay partly visible.
+    softEdge: {
+      // 0–255. Differences from the background this small are just noise
+      // in the backdrop, and stay fully transparent.
+      noise: 2,
+      // How far from the plant soft pixels are kept (fraction of the
+      // plant's larger side). Farther away, the background is fully removed.
+      reach: 0.06,
+    },
+
     // The pot's center is found by scanning up from the bottom of the plant
     // for rows that are wide and evenly colored (the pot).
     pot: {
