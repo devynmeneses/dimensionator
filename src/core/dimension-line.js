@@ -22,7 +22,6 @@ import { clamp } from "./box.js";
  * @param {number}  line.to        where the line ends
  * @param {string} [line.label]    text to show (empty = plain line)
  * @param {number} [line.labelAt]  preferred label position along the line (default: middle)
- * @param {number} [line.maxLabelWidth]  shrink the text if it is wider than this (px)
  * @param {object}  style          { lineWidth, lineColor, font, fontSize, textColor, labelGap } in px
  */
 export function drawDimensionLine(ctx, line, style) {
@@ -36,7 +35,7 @@ export function drawDimensionLine(ctx, line, style) {
   let labelMetrics = null;
 
   if (text) {
-    labelMetrics = measureLabel(ctx, text, style, line.maxLabelWidth);
+    labelMetrics = measureLabel(ctx, text, style);
 
     const lengthAlongLine = isVertical ? labelMetrics.height : labelMetrics.width;
     const halfGap = lengthAlongLine / 2 + style.labelGap * labelMetrics.fontSize;
@@ -80,15 +79,13 @@ export function drawDimensionLine(ctx, line, style) {
   }
 }
 
-/** Measures a label, shrinking the font if it's wider than maxWidth. */
-function measureLabel(ctx, text, style, maxWidth = Infinity) {
-  let fontSize = style.fontSize;
-  let metrics = measureAt(ctx, text, style.font, fontSize);
-
-  if (metrics.width > maxWidth) {
-    fontSize = Math.floor(fontSize * (maxWidth / metrics.width));
-    metrics = measureAt(ctx, text, style.font, fontSize);
-  }
+/**
+ * Measures a label at the style's font size. The size is never changed, so
+ * every label is drawn at the same size whatever the length of its line.
+ */
+export function measureLabel(ctx, text, style) {
+  const fontSize = style.fontSize;
+  const metrics = measureAt(ctx, text, style.font, fontSize);
 
   return {
     fontSize,

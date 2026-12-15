@@ -21,7 +21,7 @@
 import { SETTINGS } from "../settings.js";
 import { boxCenter, fullBox, insetBox } from "../core/box.js";
 import { createCanvas } from "../core/canvas.js";
-import { drawDimensionLine } from "../core/dimension-line.js";
+import { drawDimensionLine, measureLabel } from "../core/dimension-line.js";
 import { drawPlaced, placePlant } from "../core/place-plant.js";
 
 const settings = SETTINGS.dim;
@@ -46,19 +46,8 @@ export const dimOutput = {
     const canvas = createCanvas(size, size, SETTINGS.export.background);
     const ctx = canvas.getContext("2d");
 
-    // 1. Plant: centered on the canvas, as large as the margin allows.
-    const placement = placePlant({
-      analysis,
-      frame: insetBox(whole, size * settings.plantMargin),
-      anchor: boxCenter(whole),
-      centerOn: settings.centerOn,
-      maxShrinkToCenterPot: SETTINGS.layout.maxShrinkToCenterPot,
-    });
-    drawPlaced(ctx, image, placement);
-
-    // 2. Dimension lines, spanning the plant's edges.
-    const plant = insetBox(placement.plantBox, size * settings.lineInset);
-    const heightLineX = size * settings.heightLineX;
+    // Text size and line weight are fixed fractions of the canvas, so they are
+    // the same on every image; only the length of the lines changes.
     const style = {
       lineWidth: Math.max(1, Math.round(size * settings.lineWidth)),
       lineColor: settings.lineColor,
@@ -68,6 +57,31 @@ export const dimOutput = {
       labelGap: settings.labelGap,
     };
 
+    // The height label is centered on its line. A long label moves the line
+    // right so the text stays on the canvas, and the plant keeps clear of the
+    // text (the side margins grow equally, so the plant stays centered).
+    const heightText = (values.height ?? "").trim();
+    const labelHalf = heightText ? measureLabel(ctx, heightText, style).width / 2 : 0;
+    const heightLineX = Math.max(size * settings.heightLineX, labelHalf + size * settings.labelEdgeMargin);
+    const sideMargin = Math.max(
+      size * settings.plantMargin,
+      heightLineX + labelHalf + size * settings.labelPlantMargin,
+    );
+    const topMargin = size * settings.plantMargin;
+
+    // 1. Plant: centered on the canvas, as large as the margins allow.
+    const placement = placePlant({
+      analysis,
+      frame: { left: sideMargin, top: topMargin, right: size - sideMargin, bottom: size - topMargin },
+      anchor: boxCenter(whole),
+      centerOn: settings.centerOn,
+      maxShrinkToCenterPot: SETTINGS.layout.maxShrinkToCenterPot,
+    });
+    drawPlaced(ctx, image, placement);
+
+    // 2. Dimension lines, spanning the plant's edges.
+    const plant = insetBox(placement.plantBox, size * settings.lineInset);
+
     drawDimensionLine(
       ctx,
       {
@@ -75,13 +89,7 @@ export const dimOutput = {
         at: heightLineX,
         from: plant.top,
         to: plant.bottom,
-        label: values.height,
-        // The label is centered on the line, so it shrinks if it would run
-        // off the left edge of the canvas or into the plant on the right.
-        maxLabelWidth: 2 * Math.min(
-          heightLineX * 0.9,
-          placement.plantBox.left - heightLineX - style.lineWidth * 2,
-        ),
+        label: heightText,
       },
       style,
     );

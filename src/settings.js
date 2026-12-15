@@ -161,6 +161,12 @@ export const SETTINGS = {
     // (fraction of the font size).
     labelGap: 0.4,
 
+    // The height label never shrinks. Instead, the plant keeps at least this
+    // far from the label, and the label at least this far from the left edge
+    // (fractions of canvas size).
+    labelPlantMargin: 0.012,
+    labelEdgeMargin: 0.01,
+
     // CSV column names used in batch mode.
     heightColumn: "PLANT HEIGHT",
     widthColumn: "PLANT WIDTH",

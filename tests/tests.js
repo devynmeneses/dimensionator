@@ -275,28 +275,66 @@ test("placement (pot mode): very off-center pot is nudged instead of shrunk too 
   if (p.plantBox.left < -0.5 || p.plantBox.right > 2000.5) throw new Error("plant leaves frame");
 });
 
-test("DIM: height label stays clear of a wide plant", () => {
-  // A plant much wider than tall fills the frame's width, so its left edge sits at the margin.
-  const wide = document.createElement("canvas");
-  wide.width = 2000;
-  wide.height = 800;
-  const ctx = wide.getContext("2d");
+/** Dark-pixel extent (left/right x, top/bottom y) inside a canvas region. */
+function darkExtent(canvas, region, isDark) {
+  const { left, top, right, bottom } = region;
+  const data = canvas.getContext("2d").getImageData(left, top, right - left, bottom - top).data;
+  const w = right - left;
+  const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+  for (let i = 0; i < data.length; i += 4) {
+    if (!isDark(data[i], data[i + 1], data[i + 2])) continue;
+    const x = left + ((i / 4) % w);
+    const y = top + Math.floor(i / 4 / w);
+    box.left = Math.min(box.left, x); box.right = Math.max(box.right, x);
+    box.top = Math.min(box.top, y); box.bottom = Math.max(box.bottom, y);
+  }
+  return box;
+}
+
+function solidPlant(width, height) {
+  const c = document.createElement("canvas");
+  c.width = width;
+  c.height = height;
+  const ctx = c.getContext("2d");
   ctx.fillStyle = "#2f7d32";
-  ctx.fillRect(0, 0, 2000, 800);
-  const analysis = analyzePlant(wide, SETTINGS.detection);
+  ctx.fillRect(0, 0, width, height);
+  return { image: c, analysis: analyzePlant(c, SETTINGS.detection) };
+}
+
+const isBlackText = (r, g, b) => r < 60 && g < 60 && b < 60;
+const isGreen = (r, g, b) => g > 90 && r < 90;
+
+test("DIM: height label stays clear of a wide plant", () => {
+  const { image, analysis } = solidPlant(2000, 800);
   const canvas = OUTPUT_TYPES.find((o) => o.id === "dim").render({
-    image: wide, analysis, values: { height: '100"-120"' },
+    image, analysis, values: { height: '100"-120"' },
   });
 
-  // Scan the row through the label's middle: the label must end before the plant starts.
+  // Along the label's row: the label must stay on the canvas and end before the plant starts.
   const y = Math.round(canvas.height / 2);
-  const row = canvas.getContext("2d").getImageData(0, y, canvas.width, 1).data;
-  const plantLeft = Math.round(canvas.width * SETTINGS.dim.plantMargin);
-  let lastLabelPixel = -1;
-  for (let x = Math.round(canvas.width * SETTINGS.dim.heightLineX); x < plantLeft - 2; x++) {
-    if (row[x * 4] < 200) lastLabelPixel = x; // dark = label text
+  const row = { left: 0, top: y - 20, right: canvas.width, bottom: y + 20 };
+  const text = darkExtent(canvas, row, isBlackText);
+  const plant = darkExtent(canvas, row, isGreen);
+  if (text.left < 1) throw new Error(`label runs off the left edge (x=${text.left})`);
+  if (text.right >= plant.left - 10) throw new Error(`label reaches x=${text.right}, plant starts at ${plant.left}`);
+});
+
+test("DIM: label text and line weight are the same for any plant shape", () => {
+  const dim = OUTPUT_TYPES.find((o) => o.id === "dim");
+  const values = { height: '22"-24"', width: '16"-18"' };
+  const sizes = [[2000, 800], [800, 2000], [1000, 1000], [3000, 600]].map(([w, h]) => {
+    const canvas = dim.render({ ...solidPlant(w, h), values });
+    const s = canvas.width;
+    // Width label: in the bottom strip, under the canvas center.
+    const widthText = darkExtent(canvas, { left: s / 2 - 300, top: s - 200, right: s / 2 + 300, bottom: s }, isBlackText);
+    // Height label: in the left strip, below the line's top.
+    const heightText = darkExtent(canvas, { left: 0, top: 0, right: s * 0.3, bottom: s }, isBlackText);
+    return [widthText.bottom - widthText.top, heightText.right - heightText.left];
+  });
+  for (const [textHeight, heightLabelWidth] of sizes) {
+    near(textHeight, sizes[0][0], 1.5, "width label height");
+    near(heightLabelWidth, sizes[0][1], 1.5, "height label width");
   }
-  if (lastLabelPixel >= plantLeft - 10) throw new Error(`label reaches x=${lastLabelPixel}, plant starts at ${plantLeft}`);
 });
 
 // ---------------------------------------------------------------------------
