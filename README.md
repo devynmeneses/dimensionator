@@ -8,14 +8,17 @@ Takes a cut-out photo of a potted plant and produces:
 | **Web JPG**  | Plant scaled to fill a 2200×2200 white square, centered                     | `Name_SILO-2200x2200.jpg`  |
 | **DIM**      | Plant centered on a 2200×2200 square with height and width dimension lines  | `Name_DIM.jpg`             |
 
-Every tab makes **DIM** by default. Silo and Web are under the collapsed **Legacy Options**
+Every tab makes **DIM** by default. Silo and Web are under the collapsed **Advanced settings**
 on each tab. Which outputs start checked is set by `checkedByDefault` in `src/settings.js`.
 
-Four tabs. On the Images, Multi-packs and Editor tabs you can drag photos from Finder anywhere
+Four tabs. On the Dimensions, Multi-packs and Editor tabs you can drag photos from Finder anywhere
 onto the tab instead of using the button. Files that aren't PNG, JPG or WebP, or can't be opened,
 are listed in red with the reason.
 
-- **Images:** add one photo or many.
+- **Centering:** each plant is centered left-to-right on its pot. If the pot is photographed at an
+  angle, so its bottom sits off to one side, switch on **Center by plant** under
+  Advanced settings (Dimensions and Multi-packs tabs) to center the leaves and pot together.
+- **Dimensions:** add one photo or many.
   - **One photo:** label boxes and a live preview. Downloads `Name_DIM.jpg`, or
     `Name_EXPORT.zip` if several outputs are ticked.
   - **Several photos:** the same tab switches to a table, with one row per photo for its labels.
@@ -120,7 +123,7 @@ src/
     output-picker.js  label-fields.js  preview.js  shared pieces
     files.js            drag-and-drop onto a tab, and loading a file with a clear error
   naming.js             output file-name rules
-  references.js         "=N" row references in the Images tab's table
+  references.js         "=N" row references in the Dimensions tab's table
   render.js             image file → output file (shared by every tab)
   download.js           saving files / ZIPs
 tests/                  open /tests/ in the browser to run them
@@ -158,7 +161,7 @@ legacy/                 the previous version (v0.3.1), served at /legacy/
 
 The checkbox, preview, file naming, ZIP and batch processing all pick it up automatically.
 If it needs text inputs like DIM's labels, list them in `fields` (see `dim.js`). They'll
-appear as text boxes for one image and as table columns for several in the Images tab, and be read from the
+appear as text boxes for one image and as table columns for several in the Dimensions tab, and be read from the
 CSV in batch mode.
 
 ## Tests

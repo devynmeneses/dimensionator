@@ -12,7 +12,9 @@
  *   fileSuffix       added to the file name, e.g. "_SILO-2200x2200"
  *   checkedByDefault whether its checkbox starts checked
  *   fields           extra text inputs it needs (see dim.js), or []
- *   render({ image, analysis, values }) → canvas
+ *   render({ image, analysis, values, centerOn }) → canvas
+ *                    centerOn ("pot" | "plant") overrides the output's
+ *                    setting; the Advanced settings switch passes "plant"
  *
  * Order matters: checkboxes appear in this order, and the preview shows
  * the LAST checked output in the list.

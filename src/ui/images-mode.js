@@ -1,5 +1,5 @@
 /**
- * "Images" tab: add one image or many.
+ * "Dimensions" tab (panel id "images"): add one image or many.
  *
  *   - ONE image: a simple layout. Its labels are ordinary text boxes, and the
  *     download is the file itself (or Name_EXPORT.zip for several outputs).
@@ -76,7 +76,7 @@ export function setupImagesMode() {
   const picker = createOutputPicker(el.outputs, () => {
     renderTable();
     refreshPreview();
-  });
+  }, { centerSwitch: true });
   const preview = createPreview($("images-preview"), $("images-preview-caption"));
   const refreshPreviewSoon = debounce(refreshPreview, 150);
 
@@ -209,7 +209,7 @@ export function setupImagesMode() {
     el.tableBody.replaceChildren(...items.map((item, index) => tableRow(item, index, columns)));
 
     // Several images: the table takes the drop area's place ("Add more" sits by Download),
-    // with the legacy options under it. Moving the options keeps whether they're open.
+    // with the advanced settings under it. Moving the options keeps whether they're open.
     const multi = items.length > 1;
     el.tableWrap.hidden = !multi;
     el.dropzone.hidden = multi;
@@ -373,7 +373,7 @@ export function setupImagesMode() {
     el.nextButton.disabled = selectedIndex < 0 || selectedIndex >= items.length - 1;
 
     if (item && output) {
-      preview.show(output, item.source, resolvedValues(selectedIndex, output));
+      preview.show(output, item.source, resolvedValues(selectedIndex, output), picker.renderOptions());
     } else {
       preview.clear();
     }
@@ -392,7 +392,7 @@ export function setupImagesMode() {
       return;
     }
     if (outputs.length === 0) {
-      setStatus("Tick at least one output under legacy options to download.", { error: true });
+      setStatus("Tick at least one output under advanced settings to download.", { error: true });
       return;
     }
 
@@ -409,7 +409,7 @@ export function setupImagesMode() {
       for (const [index, item] of items.entries()) {
         setStatus(`Rendering ${index + 1} / ${items.length}: ${item.source.name}`);
         for (const output of outputs) {
-          const file = await renderToFile(output, item.source, resolvedValues(index, output));
+          const file = await renderToFile(output, item.source, resolvedValues(index, output), picker.renderOptions());
           zipEntries.push({ path: `${folder}/${file.name}`, blob: file.blob });
         }
       }
@@ -431,7 +431,7 @@ export function setupImagesMode() {
   async function downloadSingle(outputs) {
     const { source } = items[0];
     const files = [];
-    for (const output of outputs) files.push(await renderToFile(output, source, resolvedValues(0, output)));
+    for (const output of outputs) files.push(await renderToFile(output, source, resolvedValues(0, output), picker.renderOptions()));
 
     if (files.length === 1) {
       downloadBlob(files[0].blob, files[0].name);

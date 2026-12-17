@@ -39,7 +39,7 @@ export const dimOutput = {
     { id: "width", label: "Width Label", placeholder: 'e.g., 20"-22"', csvColumn: settings.widthColumn },
   ],
 
-  render({ image, analysis, values = {} }) {
+  render({ image, analysis, values = {}, centerOn = settings.centerOn }) {
     const size = settings.sizePx;
     const whole = fullBox(size, size);
 
@@ -74,7 +74,7 @@ export const dimOutput = {
       analysis,
       frame: { left: sideMargin, top: topMargin, right: size - sideMargin, bottom: size - topMargin },
       anchor: boxCenter(whole),
-      centerOn: settings.centerOn,
+      centerOn,
       maxShrinkToCenterPot: SETTINGS.layout.maxShrinkToCenterPot,
     });
     drawPlaced(ctx, image, placement);

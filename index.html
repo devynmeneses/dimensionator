@@ -38,7 +38,7 @@
       </div>
 
       <nav class="tabs" role="tablist" aria-label="Tools">
-        <button class="tab active" id="tab-images" data-panel="images" role="tab" aria-controls="images" aria-selected="true">images</button>
+        <button class="tab active" id="tab-images" data-panel="images" role="tab" aria-controls="images" aria-selected="true">dimensions</button>
         <button class="tab" id="tab-multipack" data-panel="multipack" role="tab" aria-controls="multipack" aria-selected="false" tabindex="-1">multi-packs</button>
         <button class="tab" id="tab-potting" data-panel="potting" role="tab" aria-controls="potting" aria-selected="false" tabindex="-1">editor</button>
         <button class="tab" id="tab-batch" data-panel="batch" role="tab" aria-controls="batch" aria-selected="false" tabindex="-1">csv / batch</button>
@@ -51,11 +51,11 @@
       <code>python3 serve.py</code>) instead of double-clicking index.html.
     </p>
 
-    <!-- ============ IMAGES (one image, or many in a table) ============ -->
+    <!-- ============ DIMENSIONS (one image, or many in a table) ============ -->
     <section id="images" class="panel active" role="tabpanel" aria-labelledby="tab-images">
       <div class="columns">
         <div class="card">
-          <h2>Images</h2>
+          <h2>Dimensions</h2>
 
           <!-- Drop area: grows to fill the card; files can also be dropped anywhere on the tab.
                Hidden once there are several images (the "Add more" button by Download takes over). -->
@@ -69,7 +69,7 @@
             <input id="images-file-input" type="file" accept="image/*" multiple hidden />
           </div>
 
-          <!-- Output choices (under "Legacy Options") are created from src/outputs/index.js -->
+          <!-- Advanced settings (output choices from src/outputs/index.js + centering switch), built by src/ui/output-picker.js -->
           <div id="images-outputs"></div>
 
           <!-- One image: its label boxes. Several: the table. Both built by src/ui/images-mode.js -->
@@ -135,6 +135,9 @@
             <!-- One button per layout in settings.multipack.layouts, created by src/ui/multipack-mode.js -->
             <div id="multipack-counts" class="choice-pills" role="radiogroup" aria-label="Plants in pack"></div>
           </div>
+
+          <!-- Advanced settings (centering switch), built by src/ui/multipack-mode.js -->
+          <div id="multipack-advanced"></div>
 
           <div class="actions card-footer">
             <button id="multipack-download" class="primary">Download</button>
@@ -288,7 +291,7 @@
               <code>Fern_DIM.jpg</code>.
             </li>
             <li>CSV rows are matched to images by file name, with or without the extension or suffix.</li>
-            <li>Images missing from the CSV are skipped for DIM. Silo/Web (under Legacy Options) don't need the CSV.</li>
+            <li>Images missing from the CSV are skipped for DIM. Silo/Web (under Advanced settings) don't need the CSV.</li>
             <li>Left-to-right, the pot is centered so lopsided leaves don't shift it. Top-to-bottom, the whole plant is centered with equal space above and below. Empty margins in the input image are ignored.</li>
             <li>Transparency is used to find the plant. Images with no transparency fall back to treating near-white as background.</li>
           </ul>

@@ -17,7 +17,7 @@ export const webOutput = {
   checkedByDefault: settings.checkedByDefault,
   fields: [],
 
-  render({ image, analysis }) {
+  render({ image, analysis, centerOn = settings.centerOn }) {
     const size = settings.sizePx;
     const canvas = createCanvas(size, size, SETTINGS.export.background);
     const whole = fullBox(size, size);
@@ -26,7 +26,7 @@ export const webOutput = {
       analysis,
       frame: insetBox(whole, size * settings.padding),
       anchor: boxCenter(whole),
-      centerOn: settings.centerOn,
+      centerOn,
       maxShrinkToCenterPot: SETTINGS.layout.maxShrinkToCenterPot,
     });
     drawPlaced(canvas.getContext("2d"), image, placement);

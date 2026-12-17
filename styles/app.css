@@ -440,10 +440,10 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
 .check:has(input:checked) { color: var(--text); border-color: var(--main); }
 .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--main); }
 
-/* Collapsed "Legacy Options" section holding the output checkboxes. */
-.legacy-options { margin: 16px 0 8px; }
+/* Collapsed "Advanced settings" section: output checkboxes and the centering switch. */
+.advanced-settings { margin: 16px 0 8px; }
 
-.legacy-options summary {
+.advanced-settings summary {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -457,12 +457,57 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
   transition: color var(--speed) ease-out;
 }
 
-.legacy-options summary::-webkit-details-marker { display: none; }
-.legacy-options summary::before { content: "▸ "; }
-.legacy-options[open] summary::before { content: "▾ "; }
-.legacy-options summary:hover { color: var(--text); }
-.legacy-options .checks { margin-top: 8px; }
-.legacy-summary { color: var(--accent); }
+.advanced-settings summary::-webkit-details-marker { display: none; }
+.advanced-settings summary::before { content: "▸ "; }
+.advanced-settings[open] summary::before { content: "▾ "; }
+.advanced-settings summary:hover { color: var(--text); }
+.advanced-settings .checks { margin-top: 8px; }
+.advanced-summary { color: var(--accent); }
+.advanced-body { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.advanced-settings .advanced-body .checks { margin-top: 0; }
+
+/* On/off switch (a checkbox with role="switch"). The whole label is the tap target. */
+.switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--target);
+  cursor: pointer;
+  user-select: none;
+  font-size: 14px;
+  color: var(--sub);
+  transition: color var(--speed) ease-out;
+}
+.switch:has(input:checked) { color: var(--text); }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.switch-track {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--sub-alt);
+  transition: background-color var(--speed) ease-out, border-color var(--speed) ease-out;
+}
+.switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--sub);
+  transition: transform var(--speed) ease-out, background-color var(--speed) ease-out;
+}
+.switch input:checked + .switch-track { background: var(--main); border-color: var(--main); }
+.switch input:checked + .switch-track::after { transform: translateX(16px); background: var(--on-main); }
+.switch input:focus-visible + .switch-track { outline: 2px solid var(--main); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .switch-track, .switch-track::after { transition: none; }
+}
 
 .actions {
   display: flex;
@@ -500,7 +545,7 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
 }
 
 /* ---------------------------------------------------------------------------
-   Images tab table (several images)
+   Dimensions tab table (several images)
    --------------------------------------------------------------------------- */
 .table-wrap {
   margin-top: 16px;
@@ -528,11 +573,11 @@ input[type="text"]:focus { outline-color: var(--main); border-color: var(--main)
   * { scrollbar-color: var(--border) transparent; scrollbar-width: thin; }
 }
 
-/* Legacy options under the table once there are several images. */
+/* Advanced settings under the table once there are several images. */
 /* Kept tight so this card doesn't stretch the preview beside it: the summary's 44px tap
    target already gives the text about 16px of room above and below. */
 .table-wrap + #images-outputs { margin: 0 0 4px; }
-.table-wrap + #images-outputs .legacy-options { margin: 0; }
+.table-wrap + #images-outputs .advanced-settings { margin: 0; }
 
 .image-table {
   width: 100%;

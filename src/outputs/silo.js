@@ -17,7 +17,7 @@ export const siloOutput = {
   checkedByDefault: settings.checkedByDefault,
   fields: [],
 
-  render({ image, analysis }) {
+  render({ image, analysis, centerOn = settings.centerOn }) {
     const { bounds } = analysis;
 
     // Padding scales with the plant, within limits.
@@ -30,7 +30,7 @@ export const siloOutput = {
 
     // Make the canvas wide enough that the plant (or pot) can sit in the exact
     // middle, then grow it (never shrink it) to match the aspect ratio.
-    const centerX = centerXOf(analysis, settings.centerOn);
+    const centerX = centerXOf(analysis, centerOn);
     const halfWidth = Math.max(centerX - bounds.left, bounds.right - centerX) + padding;
     const size = growToAspectRatio(
       Math.ceil(2 * halfWidth),
@@ -43,7 +43,7 @@ export const siloOutput = {
       analysis,
       frame: insetBox(fullBox(canvas.width, canvas.height), padding),
       anchor: boxCenter(fullBox(canvas.width, canvas.height)),
-      centerOn: settings.centerOn,
+      centerOn,
       maxShrinkToCenterPot: SETTINGS.layout.maxShrinkToCenterPot,
       maxScale: 1, // keep original resolution
     });

@@ -1,12 +1,12 @@
 /**
- * Shared preview helpers used by the Images, Multi-packs and Editor tabs.
+ * Shared preview helpers used by the Dimensions, Multi-packs and Editor tabs.
  */
 
 /**
  * Wraps a <canvas> (and an optional caption element) as a live preview.
  * The canvas sits inside a fixed-size `.preview-frame` (see app.css), which
  * scales every output to fit so the preview never changes size.
- * @returns {{ show(output, source, values), clear() }}
+ * @returns {{ show(output, source, values, options), clear() }}
  */
 export function createPreview(canvas, caption) {
   const frame = canvas.closest(".preview-frame");
@@ -15,8 +15,8 @@ export function createPreview(canvas, caption) {
 
   return {
     /** Renders one output for one image and shows it. */
-    show(output, source, values) {
-      const rendered = output.render({ image: source.image, analysis: source.analysis, values });
+    show(output, source, values, options = {}) {
+      const rendered = output.render({ ...options, image: source.image, analysis: source.analysis, values });
       canvas.width = rendered.width;
       canvas.height = rendered.height;
       canvas.getContext("2d").drawImage(rendered, 0, 0);

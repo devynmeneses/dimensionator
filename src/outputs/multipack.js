@@ -8,7 +8,8 @@
  *                        🪴               🪴  🪴
  *   🪴    🪴          🪴      🪴        🪴  🪴  🪴
  *
- * Each plant's POT sits on its spot left-to-right (settings.multipack.centerOn),
+ * Each plant's POT sits on its spot left-to-right (settings.multipack.centerOn,
+ * or the whole plant when "center by plant" is switched on),
  * and the plant's vertical middle sits on its row.
  *
  * Unlike Silo/Web/DIM, this output takes a pack size, so it's made with
@@ -46,7 +47,7 @@ export function multipackOutput(count) {
     fileSuffix: multipackSuffix(count),
     checkedByDefault: false,
     fields: [],
-    render: ({ image, analysis }) => renderMultipack(image, analysis, layout),
+    render: ({ image, analysis, centerOn = settings.centerOn }) => renderMultipack(image, analysis, layout, centerOn),
   };
 }
 
@@ -63,16 +64,16 @@ export function slotPositions(layout, size) {
   });
 }
 
-function renderMultipack(image, analysis, layout) {
+function renderMultipack(image, analysis, layout, centerOn) {
   const size = settings.sizePx;
   const canvas = createCanvas(size, size, SETTINGS.export.background);
   const ctx = canvas.getContext("2d");
 
   const { bounds } = analysis;
-  const centerX = centerXOf(analysis, settings.centerOn);
+  const centerX = centerXOf(analysis, centerOn);
   const middleY = boxCenter(bounds).y;
   const slots = slotPositions(layout, size);
-  const scale = plantScale(analysis, layout, slots, size);
+  const scale = plantScale(analysis, layout, slots, size, centerOn);
 
   // "multiply" makes a photo's white background disappear on the white
   // canvas, so neighbouring plants can sit close (or overlap, as in the
@@ -100,9 +101,9 @@ function renderMultipack(image, analysis, layout) {
  * How much to scale the plant: as tall as the layout says, unless that makes
  * it too wide or pushes any copy past the canvas edge.
  */
-function plantScale(analysis, layout, slots, size) {
+function plantScale(analysis, layout, slots, size, centerOn) {
   const { bounds } = analysis;
-  const centerX = centerXOf(analysis, settings.centerOn);
+  const centerX = centerXOf(analysis, centerOn);
   const middleY = boxCenter(bounds).y;
   const margin = settings.edgeMargin * size;
 

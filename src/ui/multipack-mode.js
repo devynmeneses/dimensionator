@@ -10,6 +10,7 @@ import { downloadBlob } from "../download.js";
 import { renderToFile } from "../render.js";
 import { enableFileDrop, loadImageFile } from "./files.js";
 import { createPreview } from "./preview.js";
+import { createAdvancedSettings, createCenterSwitch } from "./advanced-settings.js";
 
 export function setupMultipackMode() {
   const fileButton = document.getElementById("multipack-file-button");
@@ -42,6 +43,13 @@ export function setupMultipackMode() {
     countPills.append(button);
     return button;
   });
+
+  const advanced = createAdvancedSettings(document.getElementById("multipack-advanced"));
+  const centering = createCenterSwitch(advanced.body, () => {
+    advanced.setSummary(centering.isOn() ? "centered by plant" : "");
+    refresh();
+  });
+  const renderOptions = () => (centering.isOn() ? { centerOn: centering.centerOn() } : {});
 
   fileButton.addEventListener("click", () => fileInput.click());
 
@@ -79,7 +87,7 @@ export function setupMultipackMode() {
     }
     downloadButton.disabled = true;
     try {
-      const file = await renderToFile(multipackOutput(count), source);
+      const file = await renderToFile(multipackOutput(count), source, {}, renderOptions());
       downloadBlob(file.blob, file.name);
     } finally {
       downloadButton.disabled = false;
@@ -90,7 +98,7 @@ export function setupMultipackMode() {
     countButtons.forEach((button, i) => button.setAttribute("aria-checked", String(PACK_SIZES[i] === count)));
 
     if (source) {
-      preview.show(multipackOutput(count), source, {});
+      preview.show(multipackOutput(count), source, {}, renderOptions());
     } else {
       preview.clear();
     }

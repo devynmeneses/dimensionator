@@ -78,7 +78,7 @@ export function setupBatchMode() {
     const outputs = picker.selected();
     const needsCsv = outputs.some((output) => output.fields.length > 0);
     if (!files.length) return "Choose a folder of images to run the batch.";
-    if (!outputs.length) return "Tick at least one output under legacy options to run the batch.";
+    if (!outputs.length) return "Tick at least one output under advanced settings to run the batch.";
     if (needsCsv && !files.some(isCsvFile)) {
       return "Add a CSV to the folder for the DIM labels, or untick DIM to run without one.";
     }
